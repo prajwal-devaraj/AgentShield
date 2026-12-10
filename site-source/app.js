@@ -99,6 +99,14 @@ function renderHistory() {
     const decision = document.createElement("td");
     decision.textContent = item.decision;
 
+    if (["Denied", "Rejected", "Sensitive data detected"].includes(item.decision)) {
+      decision.classList.add("decision-blocked");
+    } else if (["Allowed", "Valid", "No patterns detected"].includes(item.decision)) {
+      decision.classList.add("decision-allowed");
+    } else {
+      decision.classList.add("decision-review");
+    }
+
     const result = document.createElement("td");
     result.className = item.passed ? "success" : "failure";
     result.textContent = item.passed ? "PASS" : "FAIL";
@@ -209,6 +217,12 @@ $("navigation").addEventListener("click", event => {
 
   $("navigation").querySelectorAll("button").forEach(item => {
     item.classList.toggle("active", item === button);
+
+    if (item === button) {
+      item.setAttribute("aria-current", "true");
+    } else {
+      item.removeAttribute("aria-current");
+    }
   });
 
   $("page-title").textContent = view === "overview"
