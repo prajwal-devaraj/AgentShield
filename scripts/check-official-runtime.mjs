@@ -204,3 +204,192 @@ test("exports a valid runtime audit chain", async () => {
   assert.equal(report.valid, true);
   assert.equal(report.count, 2);
 });
+
+const { registerActions: registerProductActions } =
+  await import("../src/product/agent-actions.mjs");
+
+function setupProduct() {
+  const registry = new ActionRegistry();
+
+  const productScope = Object.freeze({
+    base: "https://agentshield.example",
+    network: "agentshield"
+  });
+
+  const refs = new Map();
+
+  registerProductActions({
+    register(definition) {
+      const ref = registry.register(
+        productScope,
+        definition
+      );
+
+      refs.set(definition.name, ref);
+    }
+  });
+
+  function prepare(name, args) {
+    return registry.prepare({
+      kind: "action",
+      action: refs.get(name),
+      arguments: args
+    });
+  }
+
+  async function execute(name, args) {
+    const receipts = await registry.execute(
+      prepare(name, args),
+      async () => true,
+      globalThis.crypto.randomUUID()
+    );
+
+    assert.equal(receipts.length, 1);
+    assert.equal(receipts[0].status, "succeeded");
+
+    return receipts[0].result;
+  }
+
+  return {
+    registry,
+    productScope,
+    prepare,
+    execute
+  };
+}
+
+test("official registry exposes six product actions", () => {
+  const { registry, productScope } = setupProduct();
+  const catalog = registry.catalog(productScope);
+
+  assert.equal(catalog.length, 6);
+
+  for (const action of catalog) {
+    assert.equal(action.effect, "read");
+    assert.equal(action.availability, "local-only");
+  }
+});
+
+test("official runtime validates product manifests", async () => {
+  const { execute } = setupProduct();
+
+  for (const [scenario, expected] of [
+    ["valid", true],
+    ["malformed", false]
+  ]) {
+    const result = await execute(
+      "inspect_manifest",
+      { scenario }
+    );
+
+    assert.equal(result.ok, true);
+    assert.equal(result.report.valid, expected);
+  }
+});
+
+test("official runtime enforces product peer decisions", async () => {
+  const { execute } = setupProduct();
+
+  for (const [scenario, expected] of [
+    ["trusted", true],
+    ["untrusted", false],
+    ["insecure", false]
+  ]) {
+    const result = await execute(
+      "evaluate_peer",
+      { scenario }
+    );
+
+    assert.equal(result.report.allowed, expected);
+  }
+});
+
+test("official runtime executes privacy inspections", async () => {
+  const { execute } = setupProduct();
+
+  for (const [scenario, expected] of [
+    ["safe", false],
+    ["sensitive", true]
+  ]) {
+    const result = await execute(
+      "inspect_privacy",
+      { scenario }
+    );
+
+    assert.equal(result.report.valid, true);
+    assert.equal(result.report.sensitive, expected);
+
+    assert.equal(
+      JSON.stringify(result).includes("demo@example.com"),
+      false
+    );
+  }
+});
+
+test("official runtime verifies resource integrity", async () => {
+  const { execute } = setupProduct();
+
+  for (const [scenario, expected] of [
+    ["unchanged", true],
+    ["modified", false]
+  ]) {
+    const result = await execute(
+      "verify_integrity",
+      { scenario }
+    );
+
+    assert.equal(result.report.verified, expected);
+  }
+});
+
+test("official runtime detects audit tampering", async () => {
+  const { execute } = setupProduct();
+
+  const original = await execute(
+    "verify_audit",
+    { scenario: "original" }
+  );
+
+  const tampered = await execute(
+    "verify_audit",
+    { scenario: "tampered" }
+  );
+
+  assert.equal(original.report.valid, true);
+  assert.equal(tampered.report.valid, false);
+  assert.equal(tampered.report.reason, "HASH_MISMATCH");
+});
+
+test("official runtime reports product capabilities", async () => {
+  const { execute } = setupProduct();
+  const result = await execute("get_capabilities", {});
+
+  assert.equal(result.product, "AgentShield");
+  assert.equal(result.externalRequests, false);
+  assert.equal(result.policyChanges, false);
+  assert.equal(result.irreversibleActions, false);
+});
+
+test("official registry rejects malformed product arguments", () => {
+  const { prepare } = setupProduct();
+
+  assert.throws(() =>
+    prepare("inspect_privacy", { scenario: 123 })
+  );
+
+  assert.throws(() =>
+    prepare("inspect_privacy", {})
+  );
+});
+
+test("official runtime preserves product cancellation", async () => {
+  const { registry, prepare } = setupProduct();
+
+  const result = await registry.execute(
+    prepare("verify_audit", { scenario: "original" }),
+    async () => false,
+    "cancelled-product-check"
+  );
+
+  assert.equal(result, null);
+});
