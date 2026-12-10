@@ -228,3 +228,84 @@ footer { font-size: 12px; color: var(--muted); padding: 16px 0; }
 #agent-app {
   min-width: 0;
 }
+
+/* Security execution graph */
+.graph-panel {
+  margin: 24px 0;
+  padding: 20px;
+  background: #f8fafc;
+  border: 1px solid #e1e7ef;
+  border-radius: 10px;
+}
+
+#graph-selection {
+  width: 100%;
+  margin-bottom: 20px;
+}
+
+#execution-graph {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.graph-node {
+  position: relative;
+  background: white;
+  border: 1px solid #dce5ef;
+  border-top: 3px solid #183d78;
+  border-radius: 8px;
+  padding: 16px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.graph-label {
+  color: #64748b;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .8px;
+}
+
+.graph-node strong {
+  display: block;
+  font-size: 17px;
+  margin: 10px 0;
+}
+
+.graph-node small {
+  display: block;
+  font-size: 12px;
+}
+
+.graph-success {
+  border-top-color: #16734b;
+  color: #16734b;
+}
+
+.graph-failure {
+  border-top-color: #b42336;
+  color: #b42336;
+}
+
+@media (min-width: 1101px) {
+  .graph-node:not(:last-child)::after {
+    content: "\2192";
+    position: absolute;
+    right: -17px;
+    top: 42%;
+    color: #8496ab;
+  }
+}
+
+@media (max-width: 1100px) {
+  #execution-graph {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  #execution-graph {
+    grid-template-columns: 1fr;
+  }
+}

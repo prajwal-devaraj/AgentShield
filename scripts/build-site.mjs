@@ -90,6 +90,7 @@ const required = [
   "app.js",
   "site.js",
   "assistant.css",
+  "execution-graph.js",
   "site-actions.js",
   "agent-manifest.json",
   "agentshield.network.json",

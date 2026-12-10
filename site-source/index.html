@@ -117,7 +117,14 @@
           <button id="clear-history">Clear session results</button>
         </div>
 
-        <div class="table-wrap">
+        <section class="graph-panel">
+  <h2>Security execution flow</h2>
+  <p>Explore the evidence behind each completed inspection.</p>
+  <label for="graph-selection">Select inspection</label>
+  <select id="graph-selection" disabled></select>
+  <div id="execution-graph" aria-live="polite"></div>
+</section>
+<div class="table-wrap">
           <table>
             <thead>
               <tr>

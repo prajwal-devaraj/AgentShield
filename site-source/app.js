@@ -1,3 +1,4 @@
+import { renderExecutionGraph } from "./execution-graph.js";
 import {
   scenarios,
   runSecurityCheck,
@@ -75,6 +76,7 @@ function setBusy(value) {
 }
 
 function renderHistory() {
+  renderExecutionGraph(history, controls);
   $("total").textContent = history.length;
   $("passed").textContent =
     history.filter(item => item.passed).length;
@@ -110,14 +112,14 @@ async function executeCheck(action, scenario) {
     const result = await runSecurityCheck(action, scenario);
     const report = result.report || {};
 
-    const passed = result.ok === true &&
+    const passed = result.ok === true && (action !== "inspect_privacy" || report.valid === true) &&
       report[resultFields[action]] === expected[action][scenario];
 
     history.push({
       action,
       scenario,
       passed,
-      decision: decisionFor(action, report)
+      decision: decisionFor(action, report), evidence: { ...result, expectedOutcomeMatched: passed }
     });
 
     $("detail").textContent = JSON.stringify({
