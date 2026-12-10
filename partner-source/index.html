@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ServiceDesk | Operations Workspace</title>
+  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./assistant.css">
+</head>
+<body>
+  <header class="topbar">
+    <strong>ServiceDesk</strong>
+    <span>Operations workspace</span>
+  </header>
+
+  <main>
+    <p class="eyebrow">SERVICE OPERATIONS</p>
+    <h1>Service availability</h1>
+    <p class="subtitle">
+      Monitor service status through a read-only agent interface.
+    </p>
+
+    <div class="notice">
+      Demonstration environment. All service information is fictional.
+    </div>
+
+    <section class="metrics">
+      <article>
+        <span>Total services</span>
+        <strong id="total">-</strong>
+      </article>
+      <article>
+        <span>Operational</span>
+        <strong id="operational">-</strong>
+      </article>
+      <article>
+        <span>Degraded</span>
+        <strong id="degraded">-</strong>
+      </article>
+    </section>
+
+    <section class="panel">
+      <h2>Service directory</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Service</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="services"></tbody>
+      </table>
+    </section>
+
+    <section class="panel">
+      <h2>Operations assistant</h2>
+      <p id="assistant-status" role="status">
+        Initializing assistant...
+      </p>
+      <div id="agent-app"></div>
+    </section>
+  </main>
+
+  <script type="module" src="./app.js"></script>
+  <script type="module" src="./site.js"></script>
+</body>
+</html>

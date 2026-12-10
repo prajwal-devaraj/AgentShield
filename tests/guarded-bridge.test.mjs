@@ -281,3 +281,109 @@ test("guarded communication produces valid audit evidence", async () => {
     false
   );
 });
+
+test("custom partner action is authorized", async () => {
+  const { bridge, calls, request } = setup({
+    allowedActions: ["get_service_status"],
+    catalog: [{
+      name: "get_service_status",
+      effect: "read",
+      availability: "bridge"
+    }]
+  });
+
+  const result = await bridge.dispatch(request({
+    action: "get_service_status"
+  }));
+
+  assert.equal(result.status, "EXECUTED");
+  assert.equal(calls.executed, 1);
+  assert.equal(calls.requests[0].name, "get_service_status");
+});
+
+test("custom policy excludes default actions", async () => {
+  const { bridge, calls, request } = setup({
+    allowedActions: ["get_service_status"]
+  });
+
+  const result = await bridge.dispatch(request());
+
+  assert.equal(result.status, "DENY");
+  assert.equal(result.reason, "ACTION_NOT_ALLOWED");
+  assert.equal(calls.created, 0);
+});
+
+test("invalid custom action lists are rejected", () => {
+  const invalid = [
+    null,
+    "get_service_status",
+    [],
+    ["*"],
+    ["bad action"],
+    [123],
+    ["read_status", "read_status"],
+    Array.from({ length: 65 }, (_, i) => `action_${i}`)
+  ];
+
+  for (const allowedActions of invalid) {
+    assert.throws(
+      () => setup({ allowedActions }),
+      /Invalid trusted action list/
+    );
+  }
+});
+
+test("trusted action configuration is snapshotted", async () => {
+  const allowedActions = ["get_service_status"];
+
+  const { bridge, calls, request } = setup({
+    allowedActions,
+    catalog: [{
+      name: "get_capabilities",
+      effect: "read",
+      availability: "bridge"
+    }]
+  });
+
+  allowedActions.push("get_capabilities");
+
+  const result = await bridge.dispatch(request());
+
+  assert.equal(result.status, "DENY");
+  assert.equal(result.reason, "ACTION_NOT_ALLOWED");
+  assert.equal(calls.created, 0);
+});
+
+test("custom actions retain privacy enforcement", async () => {
+  const { bridge, calls, request } = setup({
+    allowedActions: ["get_service_status"]
+  });
+
+  const result = await bridge.dispatch(request({
+    action: "get_service_status",
+    payload: '{"email":"demo@example.com"}'
+  }));
+
+  assert.equal(result.status, "DENY");
+  assert.equal(result.reason, "SENSITIVE_DATA_BLOCKED");
+  assert.equal(calls.created, 0);
+});
+
+test("custom action cannot authorize remote writes", async () => {
+  const { bridge, calls, request } = setup({
+    allowedActions: ["get_service_status"],
+    catalog: [{
+      name: "get_service_status",
+      effect: "write",
+      availability: "bridge"
+    }]
+  });
+
+  const result = await bridge.dispatch(request({
+    action: "get_service_status"
+  }));
+
+  assert.equal(result.status, "FAILED");
+  assert.equal(calls.executed, 0);
+  assert.equal(calls.disposed, 1);
+});

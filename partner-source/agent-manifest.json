@@ -1,0 +1,70 @@
+{
+  "brand": "ServiceDesk",
+  "networks": [
+    {
+      "name": "servicedesk",
+      "front_man": "servicedesk_assistant",
+      "hocon": "./servicedesk.network.json",
+      "description": "Read-only fictional service availability and operational status.",
+      "tags": ["agentified-website", "service-status", "operations"],
+      "sample_queries": [
+        "List all services.",
+        "What is the payment service status?",
+        "Which services are operational?"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://api.otari.ai/api/v1",
+    "mock": false,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Outbound peer requests are disabled."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "servicedesk",
+    "front_man": "servicedesk_assistant",
+    "available": false,
+    "reason": "Static browser deployment without a public MCP server."
+  },
+  "theme": {
+    "primary": "#183d78"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "servicedesk",
+        "front_man": "servicedesk_assistant",
+        "aliases": ["servicedesk", "servicedesk_assistant"],
+        "url": "servicedesk"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "list_services",
+      "get_service_status"
+    ]
+  }
+}

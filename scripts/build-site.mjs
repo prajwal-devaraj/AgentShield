@@ -43,15 +43,36 @@ const skill = join(
   "agentify-website"
 );
 
+const target = process.argv[2] ?? "agentshield";
+
+const targets = Object.freeze({
+  agentshield: {
+    brand: "AgentShield",
+    source: "site-source",
+    network: "agentshield"
+  },
+  servicedesk: {
+    brand: "ServiceDesk",
+    source: "partner-source",
+    network: "servicedesk"
+  }
+});
+
+if (!Object.hasOwn(targets, target)) {
+  throw new Error("Unknown build target");
+}
+
+const config = targets[target];
+
 const output = mkdtempSync(
-  join(tmpdir(), "AgentShield-build-")
+  join(tmpdir(), `${config.brand}-build-`)
 );
 
-console.log("Building AgentShield");
+console.log("Building", config.brand);
 console.log("Runtime revision:", revision);
 console.log("Output:", output);
 
-cpSync(join(root, "site-source"), output, {
+cpSync(join(root, config.source), output, {
   recursive: true
 });
 
@@ -71,7 +92,7 @@ const compiler = join(
 
 const args = [
   compiler,
-  join(output, "agentshield.hocon"),
+  join(output, `${config.network}.hocon`),
   "--manifest",
   join(output, "agent-manifest.json")
 ];
@@ -84,7 +105,25 @@ execFileSync(process.execPath, [...args, "--check"], {
   stdio: "inherit"
 });
 
-const required = [
+const required = target === "servicedesk" ? [
+  "index.html",
+  "styles.css",
+  "app.js",
+  "site.js",
+  "assistant.css",
+  "service-engine.mjs",
+  "site-actions.js",
+  "agent-manifest.json",
+  "servicedesk.network.json",
+  "agent-mcp.json",
+  "links.json",
+  ".well-known/nsdeploy.json",
+  ".well-known/nsdeploy-agent.json",
+  "bridge/action-bridge.html",
+  "bridge/agent-manifest.json",
+  "bridge/bridge-actions.js",
+  "runtime/index.js"
+] : [
   "index.html",
   "styles.css",
   "app.js",
@@ -104,6 +143,9 @@ const required = [
   "bridge/agent-manifest.json",
   "bridge/bridge-actions.js",
   "runtime/index.js",
+  "partner-ui.js",
+  "src/product/partner-session.mjs",
+  "src/runtime/guarded-bridge.mjs",
   "src/product/security-console.mjs"
 ];
 

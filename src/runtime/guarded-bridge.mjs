@@ -16,7 +16,8 @@ export function createGuardedBridge({
   sessionId,
   callerId,
   createClient,
-  allowLoopback = false
+  allowLoopback = false,
+  allowedActions = actionNames
 }) {
   const url = new URL(bridgeUrl);
 
@@ -49,13 +50,35 @@ export function createGuardedBridge({
       (url.port || "80") + url.pathname
     : transportUrl;
 
+  if (
+    !Array.isArray(allowedActions) ||
+    allowedActions.length === 0 ||
+    allowedActions.length > 64
+  ) {
+    throw new TypeError("Invalid trusted action list");
+  }
+
+  const trustedActions = new Set();
+
+  for (const name of allowedActions) {
+    if (
+      typeof name !== "string" ||
+      !/^[A-Za-z][\w-]{0,79}$/.test(name) ||
+      trustedActions.has(name)
+    ) {
+      throw new TypeError("Invalid trusted action list");
+    }
+
+    trustedActions.add(name);
+  }
+
   let remoteDispatches = 0;
 
   const gateway = createAuditedGateway({
     sessionId,
     callerId,
 
-    rules: actionNames.map(action => ({
+    rules: [...trustedActions].map(action => ({
       destination: policyDestination,
       action,
       effect: "read"

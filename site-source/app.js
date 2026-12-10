@@ -277,3 +277,5 @@ $("clear-history").onclick = () => {
 
 renderTools();
 renderHistory();
+
+import "./partner-ui.js";

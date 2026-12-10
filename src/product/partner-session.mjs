@@ -1,0 +1,95 @@
+import {
+  createGuardedBridge
+} from "../runtime/guarded-bridge.mjs";
+
+import {
+  verifyAuditLedger
+} from "../security/audit-ledger.mjs";
+
+export function createPartnerSession({
+  callerOrigin,
+  createClient
+}) {
+  if (callerOrigin !== "http://127.0.0.1:8093") {
+    throw new Error("Partner origin not configured");
+  }
+
+  let clientCreations = 0;
+
+  const bridge = createGuardedBridge({
+    bridgeUrl:
+      "http://127.0.0.1:8098/bridge/action-bridge.html",
+
+    sessionId: crypto.randomUUID(),
+    callerId: "agentshield-workspace",
+    allowLoopback: true,
+
+    allowedActions: [
+      "list_services",
+      "get_service_status"
+    ],
+
+    createClient(url) {
+      clientCreations++;
+      return createClient(url);
+    }
+  });
+
+  async function dispatch(action, args) {
+    const result = await bridge.dispatch({
+      destination: bridge.policyDestination,
+      action,
+      payload: JSON.stringify(args)
+    });
+
+    return {
+      ...result,
+      clientCreations
+    };
+  }
+
+  async function listServices() {
+    return dispatch("list_services", {});
+  }
+
+  async function getServiceStatus(service) {
+    if (!["identity", "payment", "notification"].includes(service)) {
+      throw new TypeError("Unknown service");
+    }
+
+    return dispatch("get_service_status", { service });
+  }
+
+  async function testPrivacy() {
+    return dispatch("get_service_status", {
+      service: "payment",
+      email: "demo@example.com"
+    });
+  }
+
+  async function testUnauthorizedAction() {
+    return dispatch("update_service_status", {
+      service: "payment"
+    });
+  }
+
+  async function verifyEvidence() {
+    const entries = bridge.audit.snapshot();
+    const checkpoint = bridge.audit.checkpoint();
+
+    return {
+      entries,
+      checkpoint,
+      report: await verifyAuditLedger(entries, checkpoint),
+      clientCreations
+    };
+  }
+
+  return Object.freeze({
+    listServices,
+    getServiceStatus,
+    testPrivacy,
+    testUnauthorizedAction,
+    verifyEvidence
+  });
+}
