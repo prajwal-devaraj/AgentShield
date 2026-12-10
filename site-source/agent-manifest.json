@@ -1,0 +1,92 @@
+{
+    "brand":  "AgentShield",
+    "networks":  [
+                     {
+                         "name":  "agentshield",
+                         "front_man":  "agentshield_assistant",
+                         "hocon":  "./agentshield.network.json",
+                         "description":  "Security inspection, peer policy evaluation and cryptographic evidence verification.",
+                         "tags":  [
+                                      "agentified-website",
+                                      "security",
+                                      "trust",
+                                      "audit"
+                                  ],
+                         "sample_queries":  [
+                                                "What security capabilities does AgentShield provide?",
+                                                "Inspect the malformed manifest scenario.",
+                                                "Evaluate the untrusted peer scenario.",
+                                                "Check the sensitive payload scenario.",
+                                                "Verify the modified resource scenario.",
+                                                "Detect tampering in the audit evidence.",
+                                                "Can you change my security policies?"
+                                            ]
+                     }
+                 ],
+    "llm_router":  {
+                       "base_url":  "https://api.otari.ai/api/v1",
+                       "mock":  false,
+                       "byok_router":  "https://api.otari.ai/api/v1"
+                   },
+    "allowed_peers":  [
+
+                      ],
+    "peer_policy":  {
+                        "mode":  "closed",
+                        "deny_origins":  [
+
+                                         ],
+                        "note":  "External peer requests are disabled in this configuration."
+                    },
+    "agent_mcp":  {
+                      "protocol":  "nsdeploy-agent-mcp/v1",
+                      "network":  "agentshield",
+                      "front_man":  "agentshield_assistant",
+                      "available":  false,
+                      "reason":  "Static browser deployment without a public MCP server."
+                  },
+    "theme":  {
+                  "primary":  "#183d78"
+              },
+    "linking":  {
+                    "protocol":  "nsdeploy-link/v1",
+                    "exports":  [
+                                    {
+                                        "network":  "agentshield",
+                                        "front_man":  "agentshield_assistant",
+                                        "aliases":  [
+                                                        "agentshield",
+                                                        "agentshield_assistant"
+                                                    ],
+                                        "url":  "agentshield"
+                                    }
+                                ],
+                    "imports":  [
+
+                                ],
+                    "link_updates":  {
+                                         "mode":  "browser-local"
+                                     }
+                },
+    "deployment":  {
+                       "mode":  "static",
+                       "self_contained_runtime":  true,
+                       "browser_mock":  false,
+                       "direct_byok":  true,
+                       "direct_mcp_requires_cors":  true,
+                       "public_mcp_facade":  false
+                   },
+    "actions":  {
+                    "version":  1,
+                    "module":  "./site-actions.js",
+                    "bridge":  "./bridge/action-bridge.html",
+                    "agentTools":  [
+                                       "inspect_manifest",
+                                       "evaluate_peer",
+                                       "inspect_privacy",
+                                       "verify_integrity",
+                                       "verify_audit",
+                                       "get_capabilities"
+                                   ]
+                }
+}

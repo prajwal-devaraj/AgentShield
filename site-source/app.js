@@ -69,7 +69,7 @@ function decisionFor(action, report) {
 
 function setBusy(value) {
   busy = value;
-  document.querySelectorAll("button").forEach(button => {
+  document.querySelectorAll("#navigation button, #tools button, #run-all, #inspect-input, #clear-history").forEach(button => {
     button.disabled = value;
   });
 }
