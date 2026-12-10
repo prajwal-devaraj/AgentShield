@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AgentShield | Product Interoperability</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      background: #f5f7fa;
+      color: #17263c;
+      font: 15px/1.7 system-ui, sans-serif;
+      margin: 0;
+    }
+    main {
+      max-width: 1000px;
+      margin: 50px auto;
+      padding: 30px;
+    }
+    header {
+      color: #183d78;
+      font-weight: 750;
+      letter-spacing: 2px;
+      font-size: 12px;
+    }
+    h1 { font-size: 36px; letter-spacing: -1px; }
+    section {
+      background: white;
+      border: 1px solid #dde5ee;
+      border-radius: 12px;
+      padding: 24px;
+      margin: 20px 0;
+    }
+    button {
+      background: #183d78;
+      color: white;
+      border: 0;
+      border-radius: 8px;
+      padding: 12px 20px;
+      cursor: pointer;
+    }
+    button:disabled { opacity: .5; }
+    pre {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      background: #f5f7fa;
+      border-radius: 8px;
+      padding: 20px;
+    }
+  </style>
+</head>
+<body>
+<main>
+  <header>AGENTSHIELD / PRODUCT INTEROPERABILITY</header>
+
+  <h1>Verified agent communication.</h1>
+  <p>Independent browser client. Fictional security scenarios only.</p>
+
+  <section>
+    <h2>Connection</h2>
+    <pre id="connection">Initializing...</pre>
+    <button id="run">Run product interoperability checks</button>
+  </section>
+
+  <section>
+    <h2>Validation results</h2>
+    <pre id="output" aria-live="polite">Ready.</pre>
+  </section>
+
+  <section>
+    <h2>Remote execution evidence</h2>
+    <pre id="evidence">No results received.</pre>
+  </section>
+</main>
+
+<script type="module">
+import {
+  ActionBridgeClient
+} from "./runtime/action-transport.js";
+
+const partner = "http://127.0.0.1:8093";
+const approved = "http://127.0.0.1:8094";
+
+const button = document.getElementById("run");
+const output = document.getElementById("output");
+const evidence = document.getElementById("evidence");
+
+document.getElementById("connection").textContent =
+  `Caller: ${location.origin}\n` +
+  `Partner: ${partner}\n` +
+  "Transport: nsdeploy-actions-v1";
+
+const cases = [
+  ["inspect_manifest", "valid", "valid", true],
+  ["inspect_manifest", "malformed", "valid", false],
+  ["evaluate_peer", "trusted", "allowed", true],
+  ["evaluate_peer", "untrusted", "allowed", false],
+  ["evaluate_peer", "insecure", "allowed", false],
+  ["inspect_privacy", "safe", "sensitive", false],
+  ["inspect_privacy", "sensitive", "sensitive", true],
+  ["verify_integrity", "unchanged", "verified", true],
+  ["verify_integrity", "modified", "verified", false],
+  ["verify_audit", "original", "valid", true],
+  ["verify_audit", "tampered", "valid", false]
+];
+
+function check(condition, message) {
+  if (!condition) throw new Error(message);
+}
+
+async function expectRejection(operation, message) {
+  let rejected = false;
+
+  try {
+    await operation();
+  } catch (error) {
+    check(
+      String(error.message).includes(message),
+      "Unexpected rejection: " + error.message
+    );
+    rejected = true;
+  }
+
+  check(rejected, "Request unexpectedly succeeded");
+}
+
+button.onclick = async () => {
+  button.disabled = true;
+  output.textContent = "";
+  evidence.textContent = "Awaiting results.";
+
+  let passed = 0;
+  const reports = [];
+
+  function pass(message) {
+    passed++;
+    output.textContent += `PASS ${passed}: ${message}\n`;
+  }
+
+  const client = new ActionBridgeClient(
+    `${partner}/bridge/action-bridge.html`,
+    "AgentShield"
+  );
+
+  async function execute(name, args, requestId = crypto.randomUUID()) {
+    return client.request("execute", {
+      name,
+      args,
+      requestId
+    });
+  }
+
+  try {
+    await client.connect();
+
+    const catalog = await client.request("catalog");
+
+    if (location.origin !== approved) {
+      check(catalog.length === 0, "Unauthorized catalog access");
+      pass("Unauthorized origin receives no actions");
+
+      await expectRejection(
+        () => execute("get_capabilities", {}),
+        "Action is not exposed"
+      );
+
+      pass("Unauthorized execution rejected");
+
+      output.textContent +=
+        "\nORIGIN SECURITY: 2/2 PASSED";
+
+      evidence.textContent =
+        "No protected execution results disclosed.";
+
+      return;
+    }
+
+    const names = [
+      "inspect_manifest",
+      "evaluate_peer",
+      "inspect_privacy",
+      "verify_integrity",
+      "verify_audit",
+      "get_capabilities"
+    ].sort();
+
+    check(
+      JSON.stringify(catalog.map(item => item.name).sort()) ===
+      JSON.stringify(names) &&
+      catalog.every(item =>
+        item.effect === "read" &&
+        item.availability === "bridge"
+      ),
+      "Unexpected remote action catalog"
+    );
+
+    pass("Six read-only product actions discovered");
+
+    for (const [name, scenario, field, expected] of cases) {
+      const result = await execute(name, { scenario });
+
+      check(
+        result.ok === true &&
+        result.report[field] === expected,
+        `Unexpected result: ${name}/${scenario}`
+      );
+
+      if (name === "inspect_privacy") {
+        check(result.report.valid === true, "Invalid privacy result");
+
+        check(
+          !JSON.stringify(result).includes("demo@example.com"),
+          "Sensitive fixture disclosed"
+        );
+      }
+
+      reports.push(result);
+      pass(`${name}: ${scenario}`);
+    }
+
+    const requestId = crypto.randomUUID();
+
+    const capabilities = await execute(
+      "get_capabilities",
+      {},
+      requestId
+    );
+
+    check(
+      capabilities.product === "AgentShield" &&
+      capabilities.externalRequests === false &&
+      capabilities.policyChanges === false &&
+      capabilities.irreversibleActions === false,
+      "Unexpected capability report"
+    );
+
+    reports.push(capabilities);
+    pass("Remote capability report verified");
+
+    await expectRejection(
+      () => execute("get_capabilities", {}, requestId),
+      "Invalid or repeated request ID"
+    );
+
+    pass("Repeated request ID blocked");
+
+    await expectRejection(
+      () => execute("inspect_privacy", { scenario: 123 }),
+      "Invalid arguments.scenario"
+    );
+
+    pass("Remote argument schema enforced");
+
+    evidence.textContent = JSON.stringify(reports, null, 2);
+
+    output.textContent +=
+      `\nPRODUCT INTEROPERABILITY: ${passed}/15 PASSED`;
+
+  } catch (error) {
+    output.textContent += `\nFAIL: ${error.message}`;
+  } finally {
+    client.dispose();
+    button.disabled = false;
+  }
+};
+
+if (new URLSearchParams(location.search).get("autorun") === "1") {
+  button.click();
+}
+</script>
+</body>
+</html>
