@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AgentShield | Runtime Lab</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: #f8fafc;
+      color: #172033;
+      font: 15px system-ui, sans-serif;
+    }
+    main { max-width: 1000px; margin: 60px auto; padding: 24px; }
+    h1 { font-size: 42px; letter-spacing: -2px; }
+    .eyebrow { color: #2563eb; font-weight: 600; }
+    .panel {
+      background: white;
+      border: 1px solid #e2e8f0;
+      border-radius: 14px;
+      padding: 24px;
+      margin-top: 24px;
+    }
+    button {
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      background: white;
+      padding: 12px 18px;
+      margin: 5px;
+      cursor: pointer;
+      font: inherit;
+    }
+    button:hover { background: #eff6ff; }
+    button:disabled { opacity: .5; cursor: wait; }
+    pre {
+      background: #f1f5f9;
+      border-radius: 8px;
+      padding: 20px;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+  </style>
+</head>
+<body>
+<main>
+  <p class="eyebrow">AGENTSHIELD / RUNTIME LAB</p>
+  <h1>Trust before execution.</h1>
+  <p>Official agent runtime with controlled action execution.</p>
+  <p>Local demonstration using fictional data and a synthetic HTTPS policy identity. No external requests.</p>
+
+  <section class="panel">
+    <h2>Security scenarios</h2>
+    <button id="safe">Execute authorized action</button>
+    <button id="sensitive">Test sensitive data blocking</button>
+    <button id="verify">Verify audit chain</button>
+  </section>
+
+  <section class="panel">
+    <h2>Execution evidence</h2>
+    <pre id="output">Initializing runtime...</pre>
+  </section>
+
+  <section class="panel">
+    <h2>Audit timeline</h2>
+    <pre id="audit">No events recorded.</pre>
+  </section>
+</main>
+
+<script type="module">
+  import { ActionRegistry } from "./runtime/actions.js";
+  import {
+    createRuntimeReadAdapter
+  } from "./src/runtime/read-adapter.mjs";
+  import {
+    verifyAuditLedger
+  } from "./src/security/audit-ledger.mjs";
+
+  const output = document.querySelector("#output");
+  const timeline = document.querySelector("#audit");
+  const buttons = [...document.querySelectorAll("button")];
+
+  const registry = new ActionRegistry();
+  let executions = 0;
+
+  const adapter = createRuntimeReadAdapter({
+    scope: {
+      base: "https://agentshield.example",
+      network: "runtime_lab"
+    },
+    sessionId: crypto.randomUUID(),
+    callerId: "browser-lab",
+    actions: [{
+      definition: {
+        name: "inspect_message",
+        description: "Inspect a fictional message",
+        effect: "read",
+        inputSchema: {
+          type: "object",
+          properties: {
+            message: {
+              type: "string",
+              maxLength: 120
+            }
+          },
+          required: ["message"],
+          additionalProperties: false
+        }
+      },
+      execute: async () => {
+        executions++;
+        return { accepted: true };
+      }
+    }]
+  });
+
+  const [ref] = adapter.registerWith(registry);
+
+  function renderAudit() {
+    timeline.textContent = JSON.stringify(
+      adapter.audit.snapshot(),
+      null,
+      2
+    );
+  }
+
+  async function run(message) {
+    buttons.forEach(button => button.disabled = true);
+
+    try {
+      const before = executions;
+
+      const plan = registry.prepare({
+        kind: "action",
+        action: ref,
+        arguments: { message }
+      });
+
+      const receipts = await registry.execute(
+        plan,
+        async () => true,
+        crypto.randomUUID()
+      );
+
+      output.textContent = JSON.stringify({
+        receipts,
+        executionCount: executions,
+        callbackInvoked: executions > before,
+        lastAuditEvent:
+          adapter.audit.snapshot().at(-1)?.event
+      }, null, 2);
+    } catch (error) {
+      output.textContent = String(error.message);
+    } finally {
+      renderAudit();
+      buttons.forEach(button => button.disabled = false);
+    }
+  }
+
+  document.querySelector("#safe").onclick = () =>
+    run("Ordinary demonstration message");
+
+  document.querySelector("#sensitive").onclick = () =>
+    run("Contact demo@example.com");
+
+  document.querySelector("#verify").onclick = async () => {
+    buttons.forEach(button => button.disabled = true);
+
+    try {
+      output.textContent = JSON.stringify(
+        await verifyAuditLedger(
+          adapter.audit.snapshot(),
+          adapter.audit.checkpoint()
+        ),
+        null,
+        2
+      );
+    } finally {
+      buttons.forEach(button => button.disabled = false);
+    }
+  };
+
+  output.textContent = "Official ActionRegistry initialized.";
+</script>
+</body>
+</html>
