@@ -1,3 +1,4 @@
+import { inspectPrivacy } from "./privacy.mjs";
 import { createActionAuthorizer } from "./authorization.mjs";
 import { createApprovalStore } from "./approval.mjs";
 
@@ -110,6 +111,20 @@ export function createActionGateway({
       if (routes.get(key) !== url.href) {
         return {
           verdict: deny("DESTINATION_NOT_ALLOWED")
+        };
+      }
+
+      const privacy = inspectPrivacy(scope.payload);
+
+      if (!privacy.valid) {
+        return {
+          verdict: deny("PRIVACY_INSPECTION_FAILED")
+        };
+      }
+
+      if (privacy.sensitive) {
+        return {
+          verdict: deny("SENSITIVE_DATA_BLOCKED")
         };
       }
 
