@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AgentShield | Guarded Communication</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: #f5f7fa;
+      color: #17263c;
+      font: 14px/1.7 system-ui, sans-serif;
+    }
+    main {
+      max-width: 1100px;
+      margin: auto;
+      padding: 30px;
+    }
+    section {
+      background: white;
+      border: 1px solid #dde5ee;
+      border-radius: 10px;
+      padding: 24px;
+      margin: 20px 0;
+    }
+    h1 { color: #183d78; }
+    button {
+      background: #183d78;
+      color: white;
+      border: 0;
+      border-radius: 7px;
+      padding: 12px 20px;
+      cursor: pointer;
+      font: inherit;
+    }
+    button:disabled { opacity: .5; }
+    pre {
+      background: #f5f7fa;
+      padding: 16px;
+      border-radius: 8px;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+  </style>
+</head>
+<body>
+<main>
+  <header>AGENTSHIELD / GUARDED INTEROPERABILITY</header>
+
+  <h1>Trust before transmission.</h1>
+
+  <p>Actual cross-origin action transport.
+  Fictional data and loopback development only.</p>
+
+  <section>
+    <h2>Transport configuration</h2>
+    <pre id="connection"></pre>
+    <button id="run">Run guarded communication checks</button>
+  </section>
+
+  <section>
+    <h2>Security validation</h2>
+    <pre id="output" aria-live="polite">Ready.</pre>
+  </section>
+
+  <section>
+    <h2>Execution and audit evidence</h2>
+    <pre id="evidence">No evidence generated.</pre>
+  </section>
+</main>
+
+<script type="module">
+import {
+  ActionBridgeClient
+} from "./runtime/action-transport.js";
+
+import {
+  createGuardedBridge
+} from "./src/runtime/guarded-bridge.mjs";
+
+import {
+  verifyAuditLedger
+} from "./src/security/audit-ledger.mjs";
+
+const partner =
+  "http://127.0.0.1:8093/bridge/action-bridge.html";
+
+const button = document.getElementById("run");
+const output = document.getElementById("output");
+const evidence = document.getElementById("evidence");
+
+document.getElementById("connection").textContent =
+  `Caller: ${location.origin}\n` +
+  `Partner: ${partner}\n` +
+  "Transport: loopback HTTP development";
+
+function check(condition, message) {
+  if (!condition) throw new Error(message);
+}
+
+button.onclick = async () => {
+  button.disabled = true;
+  output.textContent = "";
+  evidence.textContent = "Running checks...";
+
+  let passed = 0;
+  let connections = 0;
+  const results = [];
+
+  function pass(message) {
+    passed++;
+    output.textContent += `PASS ${passed}: ${message}\n`;
+  }
+
+  try {
+    const bridge = createGuardedBridge({
+      bridgeUrl: partner,
+      sessionId: crypto.randomUUID(),
+      callerId: "guarded-browser-client",
+      allowLoopback: true,
+
+      createClient(url) {
+        connections++;
+        return new ActionBridgeClient(url, "AgentShield");
+      }
+    });
+
+    function request(overrides = {}) {
+      return {
+        destination: bridge.policyDestination,
+        action: "get_capabilities",
+        payload: "{}",
+        ...overrides
+      };
+    }
+
+    const blocked = [
+      [
+        { destination: "https://unknown.example/actions" },
+        "ORIGIN_NOT_ALLOWED"
+      ],
+      [
+        { action: "delete_record" },
+        "ACTION_NOT_ALLOWED"
+      ],
+      [
+        { payload: '{"email":"demo@example.com"}' },
+        "SENSITIVE_DATA_BLOCKED"
+      ],
+      [
+        { payload: "{" },
+        "INVALID_REQUEST"
+      ],
+      [
+        { destination: bridge.policyDestination + "/other" },
+        "DESTINATION_NOT_ALLOWED"
+      ]
+    ];
+
+    for (const [overrides, reason] of blocked) {
+      const result = await bridge.dispatch(request(overrides));
+
+      check(result.status === "DENY", "Request not denied");
+      check(result.reason === reason, "Unexpected reason");
+      check(result.remoteDispatches === 0, "Unexpected dispatch");
+      check(connections === 0, "Transport was created");
+      check(result.auditRecorded === true, "Missing audit");
+
+      results.push(result);
+      pass(`${reason}: blocked before transport creation`);
+    }
+
+    const capabilities = await bridge.dispatch(request());
+
+    check(capabilities.status === "EXECUTED", "Remote read failed");
+    check(capabilities.result.product === "AgentShield", "Invalid result");
+    check(capabilities.remoteDispatches === 1, "Invalid dispatch count");
+    check(capabilities.auditRecorded === true, "Missing audit");
+
+    results.push(capabilities);
+    pass("Authorized capability request reached partner");
+
+    const inspection = await bridge.dispatch(request({
+      action: "verify_audit",
+      payload: '{"scenario":"tampered"}'
+    }));
+
+    check(inspection.status === "EXECUTED", "Inspection failed");
+    check(inspection.result.ok === true, "Invalid inspection");
+    check(inspection.result.report.valid === false, "Tampering missed");
+    check(inspection.result.report.reason === "HASH_MISMATCH", "Invalid evidence");
+    check(inspection.remoteDispatches === 2, "Invalid dispatch count");
+    check(connections === 2, "Unexpected connection count");
+    check(inspection.auditRecorded === true, "Missing audit");
+
+    results.push(inspection);
+    pass("Remote audit tampering inspection verified");
+
+    const entries = bridge.audit.snapshot();
+    const checkpoint = bridge.audit.checkpoint();
+
+    const audit = await verifyAuditLedger(entries, checkpoint);
+
+    check(audit.valid === true, "Invalid audit chain");
+    check(checkpoint.count === 14, "Unexpected audit count");
+
+    pass("Guarded communication audit chain verified");
+
+    check(
+      !JSON.stringify(entries).includes("demo@example.com"),
+      "Sensitive fixture leaked into audit"
+    );
+
+    pass("Raw sensitive fixture excluded from audit");
+
+    const modified = structuredClone(entries);
+    modified[0].event = "ACTION_BLOCKED";
+
+    const tampered = await verifyAuditLedger(
+      modified,
+      checkpoint
+    );
+
+    check(tampered.valid === false, "Modified evidence accepted");
+    check(tampered.reason === "HASH_MISMATCH", "Invalid tamper reason");
+
+    pass("Modified communication evidence rejected");
+
+    evidence.textContent = JSON.stringify({
+      transportMode: bridge.transportMode,
+      clientCreations: connections,
+      results,
+      entries,
+      checkpoint,
+      audit,
+      tampered
+    }, null, 2);
+
+    output.textContent +=
+      `\nGUARDED COMMUNICATION: ${passed}/10 PASSED`;
+
+  } catch (error) {
+    output.textContent += `\nFAIL: ${error.message}`;
+    evidence.textContent = "Validation incomplete.";
+  } finally {
+    button.disabled = false;
+  }
+};
+</script>
+</body>
+</html>
