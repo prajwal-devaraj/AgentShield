@@ -91,6 +91,8 @@ const required = [
   "site.js",
   "assistant.css",
   "execution-graph.js",
+  "threat-lab-ui.js",
+  "src/product/threat-lab.mjs",
   "site-actions.js",
   "agent-manifest.json",
   "agentshield.network.json",

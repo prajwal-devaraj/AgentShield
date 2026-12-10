@@ -1,3 +1,4 @@
+import "./threat-lab-ui.js";
 import { renderExecutionGraph } from "./execution-graph.js";
 import {
   scenarios,
