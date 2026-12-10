@@ -36,7 +36,7 @@
                         "deny_origins":  [
 
                                          ],
-                        "note":  "External peer requests are disabled in this configuration."
+                        "note":  "Direct remote agent links are disabled. Configured partner reads use the guarded action adapter."
                     },
     "agent_mcp":  {
                       "protocol":  "nsdeploy-agent-mcp/v1",
@@ -86,7 +86,9 @@
                                        "inspect_privacy",
                                        "verify_integrity",
                                        "verify_audit",
-                                       "get_capabilities"
+                                       "get_capabilities",
+                                       "list_partner_services",
+                                       "get_partner_service_status"
                                    ]
                 }
 }

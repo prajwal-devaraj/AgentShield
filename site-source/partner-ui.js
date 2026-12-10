@@ -1,10 +1,4 @@
-import {
-  ActionBridgeClient
-} from "./runtime/action-transport.js";
-
-import {
-  createPartnerSession
-} from "./src/product/partner-session.mjs";
+import { getPartnerSession } from "./partner-client.js";
 
 const panel = document.createElement("section");
 
@@ -50,13 +44,7 @@ const output = panel.querySelector("#partner-output");
 const buttons = [...panel.querySelectorAll("button")];
 
 try {
-  const session = createPartnerSession({
-    callerOrigin: location.origin,
-
-    createClient(url) {
-      return new ActionBridgeClient(url, "ServiceDesk");
-    }
-  });
+  const session = getPartnerSession();
 
   async function execute(operation) {
     buttons.forEach(button => button.disabled = true);

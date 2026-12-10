@@ -143,6 +143,8 @@ const required = target === "servicedesk" ? [
   "bridge/agent-manifest.json",
   "bridge/bridge-actions.js",
   "runtime/index.js",
+  "partner-client.js",
+  "src/product/partner-agent-actions.mjs",
   "partner-ui.js",
   "src/product/partner-session.mjs",
   "src/runtime/guarded-bridge.mjs",

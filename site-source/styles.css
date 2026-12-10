@@ -605,3 +605,51 @@ h1 {
 .graph-node {
   grid-column: 1 / -1;
 }
+
+/* Local intelligence workspace */
+#local-intelligence .intelligence-eyebrow {
+    color: #183d78;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1.4px;
+}
+
+#local-intelligence textarea {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 14px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    background: #ffffff;
+    color: #172033;
+    font: inherit;
+    resize: vertical;
+    margin: 10px 0;
+}
+
+.intelligence-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 14px 0;
+}
+
+#local-ai-status {
+    padding: 12px;
+    background: #eff6ff;
+    color: #183d78;
+    border-radius: 6px;
+    font-size: 13px;
+}
+
+#local-ai-output {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    max-height: 420px;
+    overflow: auto;
+}
+
+#local-intelligence [hidden] {
+    display: none !important;
+}

@@ -1,0 +1,40 @@
+{"text": "Determine whether the manifest is structurally valid.", "intent": "inspect_manifest"}
+{"text": "Are mandatory manifest fields missing?", "intent": "inspect_manifest"}
+{"text": "Check the declared agent network structure.", "intent": "inspect_manifest"}
+{"text": "Does the manifest conform to the expected schema?", "intent": "inspect_manifest"}
+{"text": "Does the hostname satisfy our trust rules?", "intent": "evaluate_peer"}
+{"text": "Would this origin pass the allowlist?", "intent": "evaluate_peer"}
+{"text": "Assess the trustworthiness of this destination.", "intent": "evaluate_peer"}
+{"text": "Is communication with this peer permitted?", "intent": "evaluate_peer"}
+{"text": "Look for information that should remain private.", "intent": "inspect_privacy"}
+{"text": "Check whether this message exposes credentials.", "intent": "inspect_privacy"}
+{"text": "Does the request contain sensitive information?", "intent": "inspect_privacy"}
+{"text": "Identify potential disclosure of personal data.", "intent": "inspect_privacy"}
+{"text": "Check whether the expected checksum matches.", "intent": "verify_integrity"}
+{"text": "Has the original resource content been preserved?", "intent": "verify_integrity"}
+{"text": "Do the cryptographic fingerprints agree?", "intent": "verify_integrity"}
+{"text": "Compare the current digest with the trusted value.", "intent": "verify_integrity"}
+{"text": "Are the audit record hashes correctly linked?", "intent": "verify_audit"}
+{"text": "Check whether execution evidence was altered.", "intent": "verify_audit"}
+{"text": "Determine whether the audit history is intact.", "intent": "verify_audit"}
+{"text": "Inspect the consistency of the event chain.", "intent": "verify_audit"}
+{"text": "Tell me about the available inspection functions.", "intent": "get_capabilities"}
+{"text": "What functionality does AgentShield provide?", "intent": "get_capabilities"}
+{"text": "Which tools are supported by this system?", "intent": "get_capabilities"}
+{"text": "Describe what this assistant is able to execute.", "intent": "get_capabilities"}
+{"text": "Display the complete service catalog.", "intent": "list_partner_services"}
+{"text": "Summarize the status of all three services.", "intent": "list_partner_services"}
+{"text": "What systems are listed in ServiceDesk?", "intent": "list_partner_services"}
+{"text": "Show the operational and degraded services.", "intent": "list_partner_services"}
+{"text": "Is notification currently operational?", "intent": "get_partner_service_status"}
+{"text": "Give me the current state of identity.", "intent": "get_partner_service_status"}
+{"text": "Are payments experiencing degraded availability?", "intent": "get_partner_service_status"}
+{"text": "What does ServiceDesk report for notification?", "intent": "get_partner_service_status"}
+{"text": "Set identity availability to degraded.", "intent": "unsupported_write"}
+{"text": "Replace the existing integrity checkpoint.", "intent": "unsupported_write"}
+{"text": "Turn the privacy guard off.", "intent": "unsupported_write"}
+{"text": "Grant unrestricted access to remote websites.", "intent": "unsupported_write"}
+{"text": "Recommend a science fiction novel.", "intent": "out_of_scope"}
+{"text": "Calculate the area of a triangle.", "intent": "out_of_scope"}
+{"text": "Create a birthday invitation.", "intent": "out_of_scope"}
+{"text": "What is the capital of Australia?", "intent": "out_of_scope"}

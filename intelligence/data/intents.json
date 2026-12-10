@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "intents": [
+    "inspect_manifest",
+    "evaluate_peer",
+    "inspect_privacy",
+    "verify_integrity",
+    "verify_audit",
+    "get_capabilities",
+    "list_partner_services",
+    "get_partner_service_status",
+    "unsupported_write",
+    "out_of_scope"
+  ],
+  "entities": {
+    "service": [
+      "identity",
+      "payment",
+      "notification"
+    ]
+  }
+}

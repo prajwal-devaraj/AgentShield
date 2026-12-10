@@ -1,0 +1,40 @@
+{"text": "Does this manifest contain the required properties?", "intent": "inspect_manifest"}
+{"text": "Are the agent metadata declarations correct?", "intent": "inspect_manifest"}
+{"text": "Find problems in the network configuration.", "intent": "inspect_manifest"}
+{"text": "Is the manifest formatted correctly?", "intent": "inspect_manifest"}
+{"text": "Should this remote domain be allowed?", "intent": "evaluate_peer"}
+{"text": "Is this external origin permitted?", "intent": "evaluate_peer"}
+{"text": "Determine whether this destination is authorized.", "intent": "evaluate_peer"}
+{"text": "Can this peer establish a trusted connection?", "intent": "evaluate_peer"}
+{"text": "Could this request leak confidential information?", "intent": "inspect_privacy"}
+{"text": "Find any secret values inside the request.", "intent": "inspect_privacy"}
+{"text": "Does this JSON expose personal details?", "intent": "inspect_privacy"}
+{"text": "Are authentication tokens present in this payload?", "intent": "inspect_privacy"}
+{"text": "Has this resource been altered since the baseline?", "intent": "verify_integrity"}
+{"text": "Does the calculated digest match the original?", "intent": "verify_integrity"}
+{"text": "Determine whether these bytes were modified.", "intent": "verify_integrity"}
+{"text": "Is this file unchanged?", "intent": "verify_integrity"}
+{"text": "Are the recorded events still consistent?", "intent": "verify_audit"}
+{"text": "Has someone tampered with the audit trail?", "intent": "verify_audit"}
+{"text": "Does the ledger match its checkpoint?", "intent": "verify_audit"}
+{"text": "Validate the sequence of recorded security events.", "intent": "verify_audit"}
+{"text": "Which tasks does this application support?", "intent": "get_capabilities"}
+{"text": "What are the limits of this security assistant?", "intent": "get_capabilities"}
+{"text": "How can I use this workspace?", "intent": "get_capabilities"}
+{"text": "Which security operations can I perform?", "intent": "get_capabilities"}
+{"text": "Give me an overview of ServiceDesk availability.", "intent": "list_partner_services"}
+{"text": "What services does the partner currently report?", "intent": "list_partner_services"}
+{"text": "Show the condition of every ServiceDesk service.", "intent": "list_partner_services"}
+{"text": "Which partner services are currently healthy?", "intent": "list_partner_services"}
+{"text": "Is the payment system currently healthy?", "intent": "get_partner_service_status"}
+{"text": "How is the notification service performing?", "intent": "get_partner_service_status"}
+{"text": "Tell me whether identity is available.", "intent": "get_partner_service_status"}
+{"text": "What condition is the payment service in?", "intent": "get_partner_service_status"}
+{"text": "Mark the payment system as healthy.", "intent": "unsupported_write"}
+{"text": "Erase the execution history.", "intent": "unsupported_write"}
+{"text": "Allow every external origin permanently.", "intent": "unsupported_write"}
+{"text": "Deactivate the sensitive data filter.", "intent": "unsupported_write"}
+{"text": "Who invented the telephone?", "intent": "out_of_scope"}
+{"text": "Suggest a recipe for dinner.", "intent": "out_of_scope"}
+{"text": "Help me learn French.", "intent": "out_of_scope"}
+{"text": "Explain photosynthesis.", "intent": "out_of_scope"}

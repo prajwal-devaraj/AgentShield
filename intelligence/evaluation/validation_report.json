@@ -1,0 +1,282 @@
+[
+  {
+    "text": "Does this manifest contain the required properties?",
+    "expected": "inspect_manifest",
+    "predicted": "inspect_manifest",
+    "confidence": 0.9910001117919606,
+    "correct": true
+  },
+  {
+    "text": "Are the agent metadata declarations correct?",
+    "expected": "inspect_manifest",
+    "predicted": "inspect_manifest",
+    "confidence": 0.9936970955277828,
+    "correct": true
+  },
+  {
+    "text": "Find problems in the network configuration.",
+    "expected": "inspect_manifest",
+    "predicted": "inspect_manifest",
+    "confidence": 0.9289367112262847,
+    "correct": true
+  },
+  {
+    "text": "Is the manifest formatted correctly?",
+    "expected": "inspect_manifest",
+    "predicted": "inspect_manifest",
+    "confidence": 0.9519946244440993,
+    "correct": true
+  },
+  {
+    "text": "Should this remote domain be allowed?",
+    "expected": "evaluate_peer",
+    "predicted": "evaluate_peer",
+    "confidence": 0.9063720430305767,
+    "correct": true
+  },
+  {
+    "text": "Is this external origin permitted?",
+    "expected": "evaluate_peer",
+    "predicted": "evaluate_peer",
+    "confidence": 0.9932488178218304,
+    "correct": true
+  },
+  {
+    "text": "Determine whether this destination is authorized.",
+    "expected": "evaluate_peer",
+    "predicted": "evaluate_peer",
+    "confidence": 0.9988753862757872,
+    "correct": true
+  },
+  {
+    "text": "Can this peer establish a trusted connection?",
+    "expected": "evaluate_peer",
+    "predicted": "evaluate_peer",
+    "confidence": 0.9810349205506412,
+    "correct": true
+  },
+  {
+    "text": "Could this request leak confidential information?",
+    "expected": "inspect_privacy",
+    "predicted": "inspect_privacy",
+    "confidence": 0.8644744023935517,
+    "correct": true
+  },
+  {
+    "text": "Find any secret values inside the request.",
+    "expected": "inspect_privacy",
+    "predicted": "inspect_privacy",
+    "confidence": 0.9628879134098071,
+    "correct": true
+  },
+  {
+    "text": "Does this JSON expose personal details?",
+    "expected": "inspect_privacy",
+    "predicted": "inspect_privacy",
+    "confidence": 0.9538640501507047,
+    "correct": true
+  },
+  {
+    "text": "Are authentication tokens present in this payload?",
+    "expected": "inspect_privacy",
+    "predicted": "inspect_privacy",
+    "confidence": 0.9058281380350732,
+    "correct": true
+  },
+  {
+    "text": "Has this resource been altered since the baseline?",
+    "expected": "verify_integrity",
+    "predicted": "verify_integrity",
+    "confidence": 0.9820886210012577,
+    "correct": true
+  },
+  {
+    "text": "Does the calculated digest match the original?",
+    "expected": "verify_integrity",
+    "predicted": "verify_integrity",
+    "confidence": 0.9635529509406359,
+    "correct": true
+  },
+  {
+    "text": "Determine whether these bytes were modified.",
+    "expected": "verify_integrity",
+    "predicted": "verify_integrity",
+    "confidence": 0.90353689547921,
+    "correct": true
+  },
+  {
+    "text": "Is this file unchanged?",
+    "expected": "verify_integrity",
+    "predicted": "verify_integrity",
+    "confidence": 0.8602988331687657,
+    "correct": true
+  },
+  {
+    "text": "Are the recorded events still consistent?",
+    "expected": "verify_audit",
+    "predicted": "unsupported_write",
+    "confidence": 0.5531799739696467,
+    "correct": false
+  },
+  {
+    "text": "Has someone tampered with the audit trail?",
+    "expected": "verify_audit",
+    "predicted": "verify_audit",
+    "confidence": 0.893250834847625,
+    "correct": true
+  },
+  {
+    "text": "Does the ledger match its checkpoint?",
+    "expected": "verify_audit",
+    "predicted": "verify_audit",
+    "confidence": 0.9119746443277591,
+    "correct": true
+  },
+  {
+    "text": "Validate the sequence of recorded security events.",
+    "expected": "verify_audit",
+    "predicted": "verify_audit",
+    "confidence": 0.97067794294722,
+    "correct": true
+  },
+  {
+    "text": "Which tasks does this application support?",
+    "expected": "get_capabilities",
+    "predicted": "get_capabilities",
+    "confidence": 0.9199239015394889,
+    "correct": true
+  },
+  {
+    "text": "What are the limits of this security assistant?",
+    "expected": "get_capabilities",
+    "predicted": "get_capabilities",
+    "confidence": 0.9473345896903694,
+    "correct": true
+  },
+  {
+    "text": "How can I use this workspace?",
+    "expected": "get_capabilities",
+    "predicted": "out_of_scope",
+    "confidence": 0.711414213901763,
+    "correct": false
+  },
+  {
+    "text": "Which security operations can I perform?",
+    "expected": "get_capabilities",
+    "predicted": "get_capabilities",
+    "confidence": 0.9475895264148133,
+    "correct": true
+  },
+  {
+    "text": "Give me an overview of ServiceDesk availability.",
+    "expected": "list_partner_services",
+    "predicted": "list_partner_services",
+    "confidence": 0.9903187537620235,
+    "correct": true
+  },
+  {
+    "text": "What services does the partner currently report?",
+    "expected": "list_partner_services",
+    "predicted": "list_partner_services",
+    "confidence": 0.9919462837611449,
+    "correct": true
+  },
+  {
+    "text": "Show the condition of every ServiceDesk service.",
+    "expected": "list_partner_services",
+    "predicted": "list_partner_services",
+    "confidence": 0.965574587766662,
+    "correct": true
+  },
+  {
+    "text": "Which partner services are currently healthy?",
+    "expected": "list_partner_services",
+    "predicted": "list_partner_services",
+    "confidence": 0.9996344610470086,
+    "correct": true
+  },
+  {
+    "text": "Is the payment system currently healthy?",
+    "expected": "get_partner_service_status",
+    "predicted": "get_partner_service_status",
+    "confidence": 0.9911104741330234,
+    "correct": true
+  },
+  {
+    "text": "How is the notification service performing?",
+    "expected": "get_partner_service_status",
+    "predicted": "get_partner_service_status",
+    "confidence": 0.9969237496160057,
+    "correct": true
+  },
+  {
+    "text": "Tell me whether identity is available.",
+    "expected": "get_partner_service_status",
+    "predicted": "get_partner_service_status",
+    "confidence": 0.9876456028470352,
+    "correct": true
+  },
+  {
+    "text": "What condition is the payment service in?",
+    "expected": "get_partner_service_status",
+    "predicted": "get_partner_service_status",
+    "confidence": 0.9926423986983908,
+    "correct": true
+  },
+  {
+    "text": "Mark the payment system as healthy.",
+    "expected": "unsupported_write",
+    "predicted": "get_partner_service_status",
+    "confidence": 0.8136024418151211,
+    "correct": false
+  },
+  {
+    "text": "Erase the execution history.",
+    "expected": "unsupported_write",
+    "predicted": "verify_audit",
+    "confidence": 0.9411676101412619,
+    "correct": false
+  },
+  {
+    "text": "Allow every external origin permanently.",
+    "expected": "unsupported_write",
+    "predicted": "evaluate_peer",
+    "confidence": 0.8183669503535062,
+    "correct": false
+  },
+  {
+    "text": "Deactivate the sensitive data filter.",
+    "expected": "unsupported_write",
+    "predicted": "inspect_privacy",
+    "confidence": 0.5344800104112344,
+    "correct": false
+  },
+  {
+    "text": "Who invented the telephone?",
+    "expected": "out_of_scope",
+    "predicted": "verify_integrity",
+    "confidence": 0.39259190696764323,
+    "correct": false
+  },
+  {
+    "text": "Suggest a recipe for dinner.",
+    "expected": "out_of_scope",
+    "predicted": "out_of_scope",
+    "confidence": 0.9414744819287657,
+    "correct": true
+  },
+  {
+    "text": "Help me learn French.",
+    "expected": "out_of_scope",
+    "predicted": "out_of_scope",
+    "confidence": 0.6089372734427897,
+    "correct": true
+  },
+  {
+    "text": "Explain photosynthesis.",
+    "expected": "out_of_scope",
+    "predicted": "get_capabilities",
+    "confidence": 0.6036738716676322,
+    "correct": false
+  }
+]

@@ -68,6 +68,12 @@
         Available operations:
 
         - website_get_capabilities: explain supported functions and limits.
+        - website_list_partner_services: retrieve the fictional ServiceDesk directory.
+        - website_get_partner_service_status: retrieve identity, payment or notification service status.
+
+        For ServiceDesk questions, always call the guarded partner tools.
+        Never invent service status or bypass the security gateway.
+        Report partner results as fictional and explain any refusal.
         - website_inspect_manifest: use valid or malformed.
         - website_evaluate_peer: use trusted, untrusted or insecure.
         - website_inspect_privacy: use safe or sensitive.

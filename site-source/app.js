@@ -279,3 +279,4 @@ renderTools();
 renderHistory();
 
 import "./partner-ui.js";
+import "./local-intelligence-ui.js";
