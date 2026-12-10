@@ -53,7 +53,27 @@ export function createAuditedGateway({
     }
   }
 
+  function snapshotRequest(request) {
+    try {
+      if (!request || typeof request !== "object" ||
+          Array.isArray(request)) {
+        return null;
+      }
+
+      const { destination, action, payload } = request;
+
+      return Object.freeze({
+        destination,
+        action,
+        payload
+      });
+    } catch {
+      return null;
+    }
+  }
+
   async function dispatch(request, token) {
+    request = snapshotRequest(request);
     if (!(await record("ACTION_REQUESTED"))) {
       return {
         allowed: false,
@@ -76,6 +96,7 @@ export function createAuditedGateway({
   }
 
   async function approve(request) {
+    request = snapshotRequest(request);
     if (!(await record("APPROVAL_REQUESTED"))) {
       throw new Error("Audit unavailable");
     }
