@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AgentShield | Interoperability Lab</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      background: #f8fafc;
+      color: #172033;
+      font: 15px system-ui, sans-serif;
+      margin: 0;
+    }
+    main {
+      max-width: 1100px;
+      margin: 50px auto;
+      padding: 24px;
+    }
+    h1 { font-size: 42px; letter-spacing: -2px; }
+    .eyebrow { color: #2563eb; font-weight: 600; }
+    section {
+      background: white;
+      border: 1px solid #e2e8f0;
+      border-radius: 14px;
+      padding: 24px;
+      margin-top: 24px;
+    }
+    button {
+      background: #2563eb;
+      color: white;
+      border: 0;
+      border-radius: 8px;
+      padding: 14px 20px;
+      cursor: pointer;
+      font: inherit;
+    }
+    button:disabled { opacity: .5; }
+    pre {
+      background: #f1f5f9;
+      padding: 20px;
+      border-radius: 8px;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+  </style>
+</head>
+<body>
+<main>
+  <p class="eyebrow">AGENTSHIELD / INTEROPERABILITY LAB</p>
+  <h1>Secure agent communication.</h1>
+  <p>Official cross-origin action transport with policy enforcement.</p>
+  <p>Local laboratory. Fictional test data only.</p>
+
+  <section>
+    <h2>Connection</h2>
+    <pre id="connection"></pre>
+    <button id="run">Run interoperability checks</button>
+  </section>
+
+  <section>
+    <h2>Validation results</h2>
+    <pre id="results">Ready.</pre>
+  </section>
+
+  <section>
+    <h2>Partner audit evidence</h2>
+    <pre id="evidence">No evidence received.</pre>
+  </section>
+</main>
+
+<script type="module">
+  import {
+    ActionBridgeClient
+  } from "./runtime/action-transport.js";
+
+  import {
+    verifyAuditLedger
+  } from "./src/security/audit-ledger.mjs";
+
+  const bridgeUrl =
+    "http://127.0.0.1:8091/bridge/action-bridge.html";
+
+  const approvedOrigin = "http://127.0.0.1:8090";
+
+  const output = document.querySelector("#results");
+  const evidence = document.querySelector("#evidence");
+  const button = document.querySelector("#run");
+
+  document.querySelector("#connection").textContent =
+    "Caller: " + location.origin + "\n" +
+    "Partner: " + new URL(bridgeUrl).origin + "\n" +
+    "Protocol: nsdeploy-actions-v1";
+
+  function check(condition, message) {
+    if (!condition) throw new Error(message);
+  }
+
+  async function expectRejection(operation, expected) {
+    try {
+      await operation();
+    } catch (error) {
+      check(
+        String(error.message).includes(expected),
+        "Unexpected rejection: " + error.message
+      );
+      return;
+    }
+
+    throw new Error("Request unexpectedly succeeded");
+  }
+
+  button.onclick = async () => {
+    button.disabled = true;
+    output.textContent = "";
+    evidence.textContent = "Awaiting evidence.";
+
+    let passed = 0;
+
+    const client = new ActionBridgeClient(
+      bridgeUrl,
+      "AgentShield Partner"
+    );
+
+    function pass(label) {
+      passed++;
+      output.textContent +=
+        "PASS " + passed + ": " + label + "\n";
+    }
+
+    try {
+      await client.connect();
+
+      const catalog = await client.request("catalog");
+
+      if (location.origin !== approvedOrigin) {
+        check(catalog.length === 0, "Unexpected catalog access");
+        pass("Unauthorized origin receives no actions");
+
+        await expectRejection(
+          () => client.request("execute", {
+            name: "inspect_message",
+            args: { message: "Unauthorized test" },
+            requestId: crypto.randomUUID()
+          }),
+          "Action is not exposed"
+        );
+
+        pass("Unauthorized execution rejected");
+
+        output.textContent +=
+          "\nORIGIN SECURITY: 2/2 PASSED";
+
+        return;
+      }
+
+      check(
+        catalog.length === 2 &&
+        catalog.some(a => a.name === "inspect_message") &&
+        catalog.some(a => a.name === "get_evidence"),
+        "Invalid remote catalog"
+      );
+
+      pass("Official cross-origin action discovery");
+
+      const request = {
+        name: "inspect_message",
+        args: { message: "Fictional safe message" },
+        requestId: crypto.randomUUID()
+      };
+
+      const accepted = await client.request(
+        "execute",
+        request
+      );
+
+      check(
+        accepted.accepted === true &&
+        accepted.executions === 1,
+        "Unexpected execution result"
+      );
+
+      pass("Authorized remote action executed");
+
+      await expectRejection(
+        () => client.request("execute", request),
+        "Invalid or repeated request ID"
+      );
+
+      pass("Repeated request ID blocked");
+
+      await expectRejection(
+        () => client.request("execute", {
+          name: "inspect_message",
+          args: { message: 123 },
+          requestId: crypto.randomUUID()
+        }),
+        "Invalid arguments.message"
+      );
+
+      pass("Remote schema validation enforced");
+
+      await expectRejection(
+        () => client.request("execute", {
+          name: "inspect_message",
+          args: { message: "Contact demo@example.com" },
+          requestId: crypto.randomUUID()
+        }),
+        "AGENTSHIELD_PRIVACY_BLOCKED"
+      );
+
+      pass("Fictional sensitive message blocked");
+
+      const report = await client.request("execute", {
+        name: "get_evidence",
+        args: {},
+        requestId: crypto.randomUUID()
+      });
+
+      const verification = await verifyAuditLedger(
+        report.entries,
+        report.checkpoint
+      );
+
+      check(
+        verification.valid &&
+        verification.count === 4 &&
+        report.executions === 1 &&
+        report.entries.at(-1).event === "PRIVACY_BLOCKED" &&
+        !JSON.stringify(report).includes("demo@example.com"),
+        "Invalid audit evidence"
+      );
+
+      pass("Remote audit chain verified");
+
+      const modified = structuredClone(report.entries);
+      modified[0].event = "ACTION_EXECUTED";
+
+      const tampered = await verifyAuditLedger(
+        modified,
+        report.checkpoint
+      );
+
+      check(!tampered.valid, "Tampering was not detected");
+
+      pass("Modified audit evidence detected");
+
+      evidence.textContent = JSON.stringify({
+        verification,
+        tamperDetection: tampered,
+        partnerExecutions: report.executions,
+        entries: report.entries
+      }, null, 2);
+
+      output.textContent +=
+        "\nCROSS-ORIGIN INTEGRATION: 7/7 PASSED";
+
+    } catch (error) {
+      output.textContent += "\nFAIL: " + error.message;
+    } finally {
+      client.dispose();
+      button.disabled = false;
+    }
+  };
+  // AUTO_RUN_LAB
+  if (new URLSearchParams(location.search).get("autorun") === "1") {
+    output.textContent = "Starting automatic checks...";
+    button.click();
+  }
+</script>
+</body>
+</html>
+

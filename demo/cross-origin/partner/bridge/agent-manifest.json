@@ -1,0 +1,11 @@
+{
+  "networks": [
+    {
+      "name": "security_lab"
+    }
+  ],
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js"
+  }
+}
