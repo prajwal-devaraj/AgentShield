@@ -7,6 +7,8 @@
   <title>AgentShield | Security Workspace</title>
   <link rel="stylesheet" href="./styles.css">
   <script type="module" src="./app.js"></script>
+  <link rel="stylesheet" href="./assistant.css">
+  <script type="module" src="./site.js"></script>
 </head>
 <body>
   <aside class="sidebar">
@@ -133,7 +135,44 @@
         <pre id="detail" aria-live="polite">No result selected.</pre>
       </section>
 
-      <footer>AgentShield / Security for the open agentic web</footer>
+            <section id="assistant" class="assistant panel"
+        aria-labelledby="assistant-heading">
+
+        <div class="eyebrow">AGENT SECURITY ASSISTANT</div>
+
+        <h2 id="assistant-heading">
+          Security intelligence
+        </h2>
+
+        <p>
+          Explore security scenarios and interpret
+          verified inspection results.
+        </p>
+
+        <p class="assistant-note">
+          Assistant messages and tool results may be sent
+          to your selected model provider. Use fictional
+          data only. Provider charges may apply.
+          Manual security inspections require no model key.
+        </p>
+
+        <p id="assistant-status" role="status">
+          Connecting the security assistant...
+        </p>
+
+        <div id="agent-app">
+          <div data-ns-slot="header"></div>
+
+          <div class="assistant-panels">
+            <div data-ns-slot="chat"></div>
+            <div data-ns-slot="agents"></div>
+          </div>
+
+          <div data-ns-slot="settings"></div>
+        </div>
+
+      </section>
+<footer>AgentShield / Security for the open agentic web</footer>
     </main>
   </div>
 </body>

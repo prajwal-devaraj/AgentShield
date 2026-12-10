@@ -203,3 +203,28 @@ footer { font-size: 12px; color: var(--muted); padding: 16px 0; }
   .tools { grid-template-columns: 1fr; }
   h1 { font-size: 28px; }
 }
+
+/* Security assistant integration */
+#assistant {
+  --ns-primary: #183d78;
+  --ns-accent: #234e91;
+  min-width: 0;
+}
+
+#assistant .eyebrow {
+  margin-bottom: 10px;
+}
+
+#assistant-status {
+  font-size: 13px;
+  color: #53647a;
+}
+
+#assistant .assistant-note {
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+#agent-app {
+  min-width: 0;
+}
