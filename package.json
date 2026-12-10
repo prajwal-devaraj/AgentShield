@@ -1,0 +1,16 @@
+{
+  "name": "agentshield",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Trust and security infrastructure for the open agentic web.",
+  "type": "module",
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test",
+    "test:security": "node --test tests/peer-policy.test.mjs",
+    "test:watch": "node --test --watch"
+  }
+}
