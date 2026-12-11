@@ -60,7 +60,7 @@ panel.innerHTML = `
 No request analyzed.</pre>
 `;
 
-const anchor = document.getElementById("assistant");
+const anchor = document.querySelector(".metrics");
 
 if (anchor) {
     anchor.before(panel);

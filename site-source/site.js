@@ -47,5 +47,19 @@ export class AssistantMount {
 }
 
 if (typeof window !== "undefined") {
-  await AssistantMount.start();
+  const integration = document.getElementById("assistant");
+  let started = false;
+
+  async function startWhenOpened() {
+    if (!integration.open || started) return;
+    started = true;
+
+    document.getElementById("assistant-status").textContent =
+      "Initializing optional provider integration...";
+
+    await AssistantMount.start();
+  }
+
+  integration.addEventListener("toggle", startWhenOpened);
+  await startWhenOpened();
 }

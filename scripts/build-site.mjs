@@ -148,7 +148,11 @@ const required = target === "servicedesk" ? [
   "partner-ui.js",
   "src/product/partner-session.mjs",
   "src/runtime/guarded-bridge.mjs",
-  "src/product/security-console.mjs"
+  "src/product/security-console.mjs",
+  "local-intelligence-ui.js",
+  "src/intelligence/model.json",
+  "src/intelligence/classifier.mjs",
+  "src/intelligence/orchestrator.mjs"
 ];
 
 for (const file of required) {

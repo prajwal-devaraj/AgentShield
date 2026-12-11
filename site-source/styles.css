@@ -653,3 +653,27 @@ h1 {
 #local-intelligence [hidden] {
     display: none !important;
 }
+
+/* Optional provider integration */
+.provider-integration > summary {
+    cursor: pointer;
+    font-weight: 600;
+    color: #475569;
+    padding: 8px 0;
+}
+
+.provider-integration[open] > summary {
+    margin-bottom: 20px;
+    border-bottom: 1px solid #e2e8f0;
+    padding-bottom: 16px;
+}
+
+#local-intelligence {
+    border-top: 3px solid #183d78;
+    margin-bottom: 24px;
+}
+
+#local-intelligence h2 {
+    font-size: 24px;
+    letter-spacing: -0.5px;
+}
