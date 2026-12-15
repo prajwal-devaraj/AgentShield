@@ -152,7 +152,8 @@ const required = target === "servicedesk" ? [
   "local-intelligence-ui.js",
   "src/intelligence/model.json",
   "src/intelligence/classifier.mjs",
-  "src/intelligence/orchestrator.mjs"
+  "src/intelligence/orchestrator.mjs",
+  "src/intelligence/response-formatter.mjs"
 ];
 
 for (const file of required) {

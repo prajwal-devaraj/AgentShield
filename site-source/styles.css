@@ -677,3 +677,39 @@ h1 {
     font-size: 24px;
     letter-spacing: -0.5px;
 }
+
+/* Intelligence response presentation */
+.intelligence-response {
+    margin-top: 20px;
+    padding: 20px;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    background: #f8fafc;
+}
+
+.intelligence-response h3 {
+    margin: 0 0 12px;
+    font-size: 15px;
+    color: #183d78;
+}
+
+#local-ai-summary {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    line-height: 1.8;
+    color: #334155;
+    font-size: 14px;
+}
+
+#local-ai-evidence {
+    border-top: 1px solid #e2e8f0;
+    margin-top: 18px;
+    padding-top: 14px;
+}
+
+#local-ai-evidence > summary {
+    cursor: pointer;
+    color: #183d78;
+    font-size: 13px;
+    font-weight: 600;
+}

@@ -6,6 +6,9 @@ import { createLocalAssistant } from
 
 import { registerActions } from "./site-actions.js";
 
+import { formatAssistantResponse } from
+    "./src/intelligence/response-formatter.mjs";
+
 const panel = document.createElement("section");
 
 panel.id = "local-intelligence";
@@ -39,7 +42,7 @@ panel.innerHTML = `
             Analyze request
         </button>
 
-        <select id="local-ai-selection" hidden></select>
+        <select id="local-ai-selection" aria-label="Action argument" hidden></select>
 
         <button type="button" id="local-ai-select" hidden>
             Prepare selected action
@@ -54,10 +57,18 @@ panel.innerHTML = `
         </button>
     </div>
 
-    <h3>Execution evidence</h3>
+    <div class="intelligence-response">
+        <h3>Assistant response</h3>
 
-    <pre id="local-ai-output" aria-live="polite">
-No request analyzed.</pre>
+        <div id="local-ai-summary" role="status">
+            Ready to analyze your security request.
+        </div>
+
+        <details id="local-ai-evidence" hidden>
+            <summary>View technical evidence</summary>
+            <pre id="local-ai-output"></pre>
+        </details>
+    </div>
 `;
 
 const anchor = document.querySelector(".metrics");
@@ -73,6 +84,8 @@ const get = id => panel.querySelector("#local-ai-" + id);
 const input = get("input");
 const status = get("status");
 const output = get("output");
+const summary = get("summary");
+const evidence = get("evidence");
 const analyze = get("analyze");
 const selection = get("selection");
 const select = get("select");
@@ -81,6 +94,30 @@ const cancel = get("cancel");
 
 let assistant;
 let pendingId = null;
+
+function showResponse(result) {
+    let message = formatAssistantResponse(result);
+
+    if (result.status === "CONFIRMATION_REQUIRED") {
+        message += "\n\nProposed action: " +
+            result.plan.action.replaceAll("_", " ");
+
+        message += "\nArguments: " +
+            JSON.stringify(result.plan.args);
+    }
+
+    summary.textContent = message;
+    output.textContent = JSON.stringify(result, null, 2);
+    evidence.hidden = false;
+    evidence.open = false;
+}
+
+function clearResponse(message) {
+    summary.textContent = message;
+    output.textContent = "";
+    evidence.open = false;
+    evidence.hidden = true;
+}
 
 function resetControls() {
     pendingId = null;
@@ -94,7 +131,7 @@ function resetControls() {
 function showPrepared(result) {
     resetControls();
 
-    output.textContent = JSON.stringify(result, null, 2);
+    showResponse(result);
 
     if (result.status === "CONFIRMATION_REQUIRED") {
         pendingId = result.plan.id;
@@ -169,7 +206,7 @@ function prepare(value) {
         assistant.cancel();
         resetControls();
         status.textContent = "Request analysis failed.";
-        output.textContent = "No action executed.";
+        clearResponse("No action executed.");
     }
 }
 
@@ -182,14 +219,14 @@ select.addEventListener("click", () => {
 input.addEventListener("input", () => {
     assistant?.cancel();
     resetControls();
-    output.textContent = "Analyze the updated request.";
+    clearResponse("Analyze the updated request.");
 });
 
 cancel.addEventListener("click", () => {
     assistant.cancel();
     resetControls();
     status.textContent = "Request cancelled.";
-    output.textContent = "No pending action.";
+    clearResponse("No pending action.");
 });
 
 confirm.addEventListener("click", async () => {
@@ -203,6 +240,7 @@ confirm.addEventListener("click", async () => {
     analyze.disabled = true;
 
     status.textContent = "Executing confirmed read action...";
+    clearResponse("Waiting for the confirmed action result.");
 
     try {
         const result = await assistant.confirm(id);
@@ -212,10 +250,10 @@ confirm.addEventListener("click", async () => {
                 ? "Read action returned. Review execution evidence."
                 : result.status;
 
-        output.textContent = JSON.stringify(result, null, 2);
+        showResponse(result);
     } catch {
         status.textContent = "Execution failed.";
-        output.textContent = "No verified result available.";
+        clearResponse("No verified result available.");
     } finally {
         input.disabled = false;
         analyze.disabled = false;
@@ -226,5 +264,5 @@ initialize().catch(() => {
     status.textContent =
         "Local intelligence unavailable. Model verification failed.";
 
-    output.textContent = "No action can be executed.";
+    clearResponse("No action can be executed.");
 });

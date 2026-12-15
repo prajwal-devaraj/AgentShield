@@ -1,3 +1,24 @@
+const serviceNames = Object.freeze({
+    identity: "Identity service",
+    payment: "Payment service",
+    notification: "Notification service"
+});
+
+function validService(service) {
+    return service !== null &&
+        typeof service === "object" &&
+        Object.hasOwn(serviceNames, service.id) &&
+        service.name === serviceNames[service.id] &&
+        ["operational", "degraded"].includes(service.status);
+}
+
+function validDirectory(services) {
+    return Array.isArray(services) &&
+        services.length === 3 &&
+        services.every(validService) &&
+        new Set(services.map(service => service.id)).size === 3;
+}
+
 export function formatAssistantResponse(response) {
     if (!response || typeof response !== "object") {
         return "No verified response available.";
@@ -40,7 +61,7 @@ export function formatAssistantResponse(response) {
         result.source === "ServiceDesk" &&
         result.fictional === true &&
         result.auditRecorded === true &&
-        Array.isArray(result.services)
+        validDirectory(result.services)
     ) {
         return [
             "ServiceDesk availability report",
@@ -59,7 +80,7 @@ export function formatAssistantResponse(response) {
         result.source === "ServiceDesk" &&
         result.fictional === true &&
         result.auditRecorded === true &&
-        result.service
+        validService(result.service)
     ) {
         return [
             result.service.name + ": " + result.service.status,
@@ -67,6 +88,13 @@ export function formatAssistantResponse(response) {
             "Fictional service data.",
             "Execution recorded in the communication audit ledger."
         ].join("\n");
+    }
+
+    if (
+        response.action === "list_partner_services" ||
+        response.action === "get_partner_service_status"
+    ) {
+        return "No verified partner result available.";
     }
 
     if (
