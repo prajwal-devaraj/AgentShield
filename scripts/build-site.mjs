@@ -95,6 +95,11 @@ if (target === "agentshield") {
   cpSync(join(root, "src"), join(output, "src"), {
     recursive: true
   });
+
+  rmSync(join(output, "src", "hosting"), {
+    recursive: true,
+    force: true
+  });
 }
 
 cpSync(join(skill, "runtime"), join(output, "runtime"), {
