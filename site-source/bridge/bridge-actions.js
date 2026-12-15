@@ -2,12 +2,20 @@ import {
   registerActions as registerLocalActions
 } from "../src/product/agent-actions.mjs";
 
+import {
+  deployment
+} from "../deployment-settings.mjs";
+
 class BridgeActions {
   static CALLERS = [
     "http://127.0.0.1:8094"
   ];
 
   static registerActions(actions) {
+    if (deployment.mode === "production") {
+      return;
+    }
+
     const local = new Map();
 
     registerLocalActions({

@@ -2,11 +2,17 @@ import { execFileSync } from "node:child_process";
 import {
   cpSync,
   existsSync,
-  mkdtempSync
+  mkdtempSync,
+  writeFileSync,
+  rmSync
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+
+import {
+  createDeploymentConfig
+} from "../src/product/deployment-config.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 
@@ -64,11 +70,20 @@ if (!Object.hasOwn(targets, target)) {
 
 const config = targets[target];
 
+const deployment = createDeploymentConfig({
+  mode: process.env.AGENTSHIELD_DEPLOYMENT_MODE ?? "development",
+  agentShieldOrigin: process.env.AGENTSHIELD_ORIGIN,
+  serviceDeskOrigin: process.env.SERVICEDESK_ORIGIN
+});
+
 const output = mkdtempSync(
   join(tmpdir(), `${config.brand}-build-`)
 );
 
 console.log("Building", config.brand);
+console.log("Deployment mode:", deployment.mode);
+console.log("AgentShield origin:", deployment.agentShieldOrigin);
+console.log("ServiceDesk origin:", deployment.serviceDeskOrigin);
 console.log("Runtime revision:", revision);
 console.log("Output:", output);
 
@@ -76,13 +91,30 @@ cpSync(join(root, config.source), output, {
   recursive: true
 });
 
-cpSync(join(root, "src"), join(output, "src"), {
-  recursive: true
-});
+if (target === "agentshield") {
+  cpSync(join(root, "src"), join(output, "src"), {
+    recursive: true
+  });
+}
 
 cpSync(join(skill, "runtime"), join(output, "runtime"), {
   recursive: true
 });
+
+writeFileSync(
+  join(output, "deployment-settings.mjs"),
+  "export const deployment = Object.freeze(" +
+    JSON.stringify(deployment, null, 2) +
+    ");\n",
+  "utf8"
+);
+
+if (
+  target === "agentshield" &&
+  deployment.mode === "production"
+) {
+  rmSync(join(output, "bridge", "bridge-actions.js"));
+}
 
 const compiler = join(
   skill,
@@ -106,6 +138,7 @@ execFileSync(process.execPath, [...args, "--check"], {
 });
 
 const required = target === "servicedesk" ? [
+  "deployment-settings.mjs",
   "index.html",
   "styles.css",
   "app.js",
@@ -124,6 +157,8 @@ const required = target === "servicedesk" ? [
   "bridge/bridge-actions.js",
   "runtime/index.js"
 ] : [
+  "deployment-settings.mjs",
+  "src/product/deployment-config.mjs",
   "index.html",
   "styles.css",
   "app.js",
@@ -141,7 +176,9 @@ const required = target === "servicedesk" ? [
   ".well-known/nsdeploy-agent.json",
   "bridge/action-bridge.html",
   "bridge/agent-manifest.json",
-  "bridge/bridge-actions.js",
+  ...(deployment.mode === "development"
+    ? ["bridge/bridge-actions.js"]
+    : []),
   "runtime/index.js",
   "partner-client.js",
   "src/product/partner-agent-actions.mjs",

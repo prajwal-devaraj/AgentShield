@@ -1,4 +1,10 @@
 import { getPartnerSession } from "./partner-client.js";
+import { deployment } from "./deployment-settings.mjs";
+
+const transportDescription =
+  deployment.mode === "production"
+    ? "Configured HTTPS transport."
+    : "Local development transport.";
 
 const panel = document.createElement("section");
 
@@ -8,7 +14,7 @@ panel.className = "graph-panel threat-lab";
 panel.innerHTML = `
   <h2>Partner communication</h2>
   <p>Execute protected read-only actions against ServiceDesk.</p>
-  <p>Fictional data. Local development transport.</p>
+  <p>Fictional data. ${transportDescription}</p>
 
   <div class="lab-actions">
     <button id="partner-list">Retrieve services</button>

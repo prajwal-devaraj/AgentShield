@@ -11,11 +11,23 @@ import {
   verifyAuditLedger
 } from "../security/audit-ledger.mjs";
 
+import {
+  createDeploymentConfig,
+  developmentConfig
+} from "./deployment-config.mjs";
+
 export function createPartnerSession({
   callerOrigin,
-  createClient
+  createClient,
+  deployment = developmentConfig
 }) {
-  if (callerOrigin !== "http://127.0.0.1:8093") {
+  const config = createDeploymentConfig(deployment);
+
+  if (typeof createClient !== "function") {
+    throw new TypeError("Partner client factory required");
+  }
+
+  if (callerOrigin !== config.agentShieldOrigin) {
     throw new Error("Partner origin not configured");
   }
 
@@ -23,12 +35,11 @@ export function createPartnerSession({
   let inFlight = false;
 
   const bridge = createGuardedBridge({
-    bridgeUrl:
-      "http://127.0.0.1:8098/bridge/action-bridge.html",
+    bridgeUrl: config.partnerBridgeUrl,
 
     sessionId: crypto.randomUUID(),
     callerId: "agentshield-workspace",
-    allowLoopback: true,
+    allowLoopback: config.allowLoopback,
     validateArguments: validatePartnerArguments,
     validateResponse: validatePartnerResponse,
 

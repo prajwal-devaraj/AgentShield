@@ -7,7 +7,11 @@ const approvedActions = Object.freeze([
   "get_service_status"
 ]);
 
-const approvedOrigin = "http://127.0.0.1:8093";
+import {
+  deployment
+} from "../deployment-settings.mjs";
+
+const approvedOrigin = deployment.agentShieldOrigin;
 
 export function selectPartnerBridgeActions(definitions) {
   if (!Array.isArray(definitions)) {
@@ -49,6 +53,13 @@ export function selectPartnerBridgeActions(definitions) {
 }
 
 export function registerActions(actions) {
+  if (
+    typeof location !== "undefined" &&
+    location.origin !== deployment.serviceDeskOrigin
+  ) {
+    throw new Error("Unexpected ServiceDesk deployment origin");
+  }
+
   const definitions = [];
 
   registerLocalActions({
