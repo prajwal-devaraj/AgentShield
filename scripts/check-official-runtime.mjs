@@ -393,3 +393,277 @@ test("official runtime preserves product cancellation", async () => {
 
   assert.equal(result, null);
 });
+
+const { registerPartnerActions } =
+  await import("../src/product/partner-agent-actions.mjs");
+
+const { createPartnerSession } =
+  await import("../src/product/partner-session.mjs");
+
+const { registerActions: registerServiceDeskBridge } =
+  await import("../partner-source/bridge/bridge-actions.js");
+
+function setupPartnerRuntime({
+  transformResponse = value => value,
+  failTransport = false
+} = {}) {
+  const registry = new ActionRegistry();
+
+  const productScope = Object.freeze({
+    base: "https://agentshield.example",
+    network: "agentshield"
+  });
+
+  const remoteActions = new Map();
+  const refs = new Map();
+
+  let executions = 0;
+
+  registerServiceDeskBridge({
+    register(definition) {
+      remoteActions.set(definition.name, definition);
+    }
+  });
+
+  const session = createPartnerSession({
+    callerOrigin: "http://127.0.0.1:8093",
+
+    createClient() {
+      return {
+        async connect() {},
+
+        async request(type, payload) {
+          if (type === "catalog") {
+            return [...remoteActions.values()].map(action => ({
+              name: action.name,
+              effect: action.effect,
+              availability: action.availability
+            }));
+          }
+
+          assert.equal(type, "execute");
+
+          const action = remoteActions.get(payload.name);
+
+          assert.ok(action);
+          assert.equal(action.effect, "read");
+
+          executions++;
+
+          if (failTransport) {
+            throw new Error("Simulated transport failure");
+          }
+
+          const result = await action.execute(payload.args);
+
+          return transformResponse(result);
+        },
+
+        dispose() {}
+      };
+    }
+  });
+
+  const actions = {
+    register(definition) {
+      refs.set(
+        definition.name,
+        registry.register(productScope, definition)
+      );
+    }
+  };
+
+  registerProductActions(actions);
+  registerPartnerActions(actions, () => session);
+
+  function prepare(name, args) {
+    return registry.prepare({
+      kind: "action",
+      action: refs.get(name),
+      arguments: args
+    });
+  }
+
+  async function execute(name, args, confirm = true) {
+    return registry.execute(
+      prepare(name, args),
+      async () => confirm,
+      crypto.randomUUID()
+    );
+  }
+
+  return {
+    registry,
+    productScope,
+    session,
+    prepare,
+    execute,
+    executions: () => executions
+  };
+}
+
+test("official registry exposes all eight local actions", () => {
+  const s = setupPartnerRuntime();
+  const catalog = s.registry.catalog(s.productScope);
+
+  assert.equal(catalog.length, 8);
+
+  for (const action of catalog) {
+    assert.equal(action.effect, "read");
+    assert.equal(action.availability, "local-only");
+  }
+
+  assert.ok(catalog.some(
+    action => action.name === "list_partner_services"
+  ));
+
+  assert.ok(catalog.some(
+    action => action.name === "get_partner_service_status"
+  ));
+});
+
+test("official runtime retrieves actual ServiceDesk directory", async () => {
+  const s = setupPartnerRuntime();
+
+  const receipts = await s.execute(
+    "list_partner_services", {}
+  );
+
+  assert.equal(receipts.length, 1);
+  assert.equal(receipts[0].status, "succeeded");
+
+  const result = receipts[0].result;
+
+  assert.equal(result.source, "ServiceDesk");
+  assert.equal(result.fictional, true);
+  assert.equal(result.auditRecorded, true);
+  assert.equal(result.services.length, 3);
+  assert.equal(s.executions(), 1);
+});
+
+test("official runtime retrieves actual service status", async () => {
+  const s = setupPartnerRuntime();
+
+  const receipts = await s.execute(
+    "get_partner_service_status",
+    { service: "payment" }
+  );
+
+  assert.equal(receipts[0].status, "succeeded");
+  assert.equal(receipts[0].result.service.id, "payment");
+  assert.equal(receipts[0].result.service.status, "degraded");
+  assert.equal(receipts[0].result.auditRecorded, true);
+});
+
+test("official registry rejects malformed partner arguments", () => {
+  const s = setupPartnerRuntime();
+
+  assert.throws(() => s.prepare(
+    "get_partner_service_status",
+    { service: 123 }
+  ));
+
+  assert.throws(() => s.prepare(
+    "get_partner_service_status", {}
+  ));
+
+  assert.throws(() => s.prepare(
+    "list_partner_services", { extra: true }
+  ));
+
+  assert.equal(s.executions(), 0);
+});
+
+test("cancelled partner action never reaches remote handler", async () => {
+  const s = setupPartnerRuntime();
+
+  const result = await s.execute(
+    "list_partner_services", {}, false
+  );
+
+  assert.equal(result, null);
+  assert.equal(s.executions(), 0);
+
+  const evidence = await s.session.verifyEvidence();
+
+  assert.equal(evidence.clientCreations, 0);
+  assert.equal(evidence.entries.length, 0);
+});
+
+test("official runtime rejects malformed partner response", async () => {
+  const s = setupPartnerRuntime({
+    transformResponse: result => ({
+      ...result,
+      source: "Unverified"
+    })
+  });
+
+  const receipts = await s.execute(
+    "list_partner_services", {}
+  );
+
+  assert.notEqual(receipts[0].status, "succeeded");
+
+  const evidence = await s.session.verifyEvidence();
+
+  assert.equal(evidence.report.valid, true);
+  assert.equal(s.executions(), 1);
+
+  assert.equal(evidence.entries.some(
+    item => item.event === "ACTION_EXECUTED"
+  ), false);
+});
+
+test("official runtime does not retry failed partner execution", async () => {
+  const s = setupPartnerRuntime({
+    failTransport: true
+  });
+
+  const receipts = await s.execute(
+    "list_partner_services", {}
+  );
+
+  assert.notEqual(receipts[0].status, "succeeded");
+  assert.equal(s.executions(), 1);
+
+  const evidence = await s.session.verifyEvidence();
+
+  assert.equal(evidence.report.valid, true);
+  assert.equal(evidence.inFlight, false);
+
+  assert.equal(evidence.entries.some(
+    item => item.event === "ACTION_EXECUTED"
+  ), false);
+});
+
+test("official runtime shares verified partner audit evidence", async () => {
+  const s = setupPartnerRuntime();
+
+  const first = await s.execute(
+    "list_partner_services", {}
+  );
+
+  const second = await s.execute(
+    "get_partner_service_status",
+    { service: "identity" }
+  );
+
+  assert.equal(first[0].status, "succeeded");
+  assert.equal(second[0].status, "succeeded");
+
+  const evidence = await s.session.verifyEvidence();
+
+  assert.equal(evidence.report.valid, true);
+  assert.equal(evidence.clientCreations, 2);
+  assert.equal(evidence.inFlight, false);
+
+  assert.deepEqual(
+    evidence.entries.map(item => item.event),
+    [
+      "ACTION_REQUESTED",
+      "ACTION_EXECUTED",
+      "ACTION_REQUESTED",
+      "ACTION_EXECUTED"
+    ]
+  );
+});

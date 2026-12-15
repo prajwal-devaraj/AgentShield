@@ -1,4 +1,9 @@
 import {
+  validatePartnerArguments,
+  validatePartnerResponse
+} from "./partner-contract.mjs";
+
+import {
   createGuardedBridge
 } from "../runtime/guarded-bridge.mjs";
 
@@ -15,6 +20,7 @@ export function createPartnerSession({
   }
 
   let clientCreations = 0;
+  let inFlight = false;
 
   const bridge = createGuardedBridge({
     bridgeUrl:
@@ -23,6 +29,8 @@ export function createPartnerSession({
     sessionId: crypto.randomUUID(),
     callerId: "agentshield-workspace",
     allowLoopback: true,
+    validateArguments: validatePartnerArguments,
+    validateResponse: validatePartnerResponse,
 
     allowedActions: [
       "list_services",
@@ -36,16 +44,31 @@ export function createPartnerSession({
   });
 
   async function dispatch(action, args) {
-    const result = await bridge.dispatch({
-      destination: bridge.policyDestination,
-      action,
-      payload: JSON.stringify(args)
-    });
+    if (inFlight) {
+      return {
+        status: "BUSY",
+        reason: "PARTNER_SESSION_BUSY",
+        auditRecorded: false,
+        clientCreations
+      };
+    }
 
-    return {
-      ...result,
-      clientCreations
-    };
+    inFlight = true;
+
+    try {
+      const result = await bridge.dispatch({
+        destination: bridge.policyDestination,
+        action,
+        payload: JSON.stringify(args)
+      });
+
+      return {
+        ...result,
+        clientCreations
+      };
+    } finally {
+      inFlight = false;
+    }
   }
 
   async function listServices() {
@@ -76,12 +99,15 @@ export function createPartnerSession({
   async function verifyEvidence() {
     const entries = bridge.audit.snapshot();
     const checkpoint = bridge.audit.checkpoint();
+    const snapshotClientCreations = clientCreations;
+    const snapshotInFlight = inFlight;
 
     return {
       entries,
       checkpoint,
       report: await verifyAuditLedger(entries, checkpoint),
-      clientCreations
+      clientCreations: snapshotClientCreations,
+      inFlight: snapshotInFlight
     };
   }
 

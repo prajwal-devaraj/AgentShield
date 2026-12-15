@@ -120,14 +120,16 @@ export function registerPartnerActions(actions, getSession) {
         throw new TypeError("Invalid arguments");
       }
 
+      const requestedService = args.service;
+
       const receipt =
-        await getSession().getServiceStatus(args.service);
+        await getSession().getServiceStatus(requestedService);
 
       const service = validateService(
         validateResult(receipt, "service")
       );
 
-      if (service.id !== args.service) {
+      if (service.id !== requestedService) {
         throw new Error("Partner response mismatch");
       }
 

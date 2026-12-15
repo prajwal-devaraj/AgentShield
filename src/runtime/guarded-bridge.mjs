@@ -11,13 +11,53 @@ const actionNames = Object.freeze([
   "get_capabilities"
 ]);
 
+function catalogAllowsRead(catalog, action) {
+  if (
+    !Array.isArray(catalog) ||
+    catalog.length === 0 ||
+    catalog.length > 64
+  ) {
+    return false;
+  }
+
+  const entries = new Map();
+
+  for (const item of catalog) {
+    if (
+      item === null ||
+      typeof item !== "object" ||
+      Array.isArray(item) ||
+      !Object.hasOwn(item, "name") ||
+      !Object.hasOwn(item, "effect") ||
+      !Object.hasOwn(item, "availability") ||
+      typeof item.name !== "string" ||
+      !/^[A-Za-z][\w-]{0,79}$/.test(item.name) ||
+      !["read", "write", "irreversible"].includes(item.effect) ||
+      !["bridge", "local-only"].includes(item.availability) ||
+      entries.has(item.name)
+    ) {
+      return false;
+    }
+
+    entries.set(item.name, item);
+  }
+
+  const selected = entries.get(action);
+
+  return selected !== undefined &&
+    selected.effect === "read" &&
+    selected.availability === "bridge";
+}
+
 export function createGuardedBridge({
   bridgeUrl,
   sessionId,
   callerId,
   createClient,
   allowLoopback = false,
-  allowedActions = actionNames
+  allowedActions = actionNames,
+  validateArguments,
+  validateResponse
 }) {
   const url = new URL(bridgeUrl);
 
@@ -39,6 +79,20 @@ export function createGuardedBridge({
 
   if (typeof createClient !== "function") {
     throw new TypeError("Bridge client factory required");
+  }
+
+  if (
+    validateArguments !== undefined &&
+    typeof validateArguments !== "function"
+  ) {
+    throw new TypeError("Invalid argument validator");
+  }
+
+  if (
+    validateResponse !== undefined &&
+    typeof validateResponse !== "function"
+  ) {
+    throw new TypeError("Invalid response validator");
   }
 
   const transportUrl = url.href;
@@ -85,6 +139,18 @@ export function createGuardedBridge({
     })),
 
     execute: async request => {
+      const args = JSON.parse(request.payload);
+
+      if (
+        validateArguments &&
+        validateArguments(
+          request.action,
+          structuredClone(args)
+        ) !== true
+      ) {
+        throw new Error("Invalid remote action arguments");
+      }
+
       const client = createClient(transportUrl);
 
       try {
@@ -92,24 +158,35 @@ export function createGuardedBridge({
 
         const catalog = await client.request("catalog");
 
-        if (
-          !Array.isArray(catalog) ||
-          !catalog.some(item =>
-            item.name === request.action &&
-            item.effect === "read" &&
-            item.availability === "bridge"
-          )
-        ) {
-          throw new Error("Remote action unavailable");
+        if (!catalogAllowsRead(catalog, request.action)) {
+          throw new Error("Invalid remote action catalog");
         }
 
         remoteDispatches++;
 
-        return await client.request("execute", {
+        const result = await client.request("execute", {
           name: request.action,
-          args: JSON.parse(request.payload),
+          args: structuredClone(args),
           requestId: crypto.randomUUID()
         });
+
+        if (!validateResponse) {
+          return result;
+        }
+
+        const snapshot = structuredClone(result);
+
+        if (
+          validateResponse(
+            request.action,
+            structuredClone(args),
+            structuredClone(snapshot)
+          ) !== true
+        ) {
+          throw new Error("Invalid remote action response");
+        }
+
+        return snapshot;
       } finally {
         client.dispose();
       }

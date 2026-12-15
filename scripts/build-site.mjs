@@ -147,6 +147,7 @@ const required = target === "servicedesk" ? [
   "src/product/partner-agent-actions.mjs",
   "partner-ui.js",
   "src/product/partner-session.mjs",
+  "src/product/partner-contract.mjs",
   "src/runtime/guarded-bridge.mjs",
   "src/product/security-console.mjs",
   "local-intelligence-ui.js",
