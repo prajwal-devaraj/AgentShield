@@ -1,10 +1,11 @@
 import { createServer } from "node:http";
+import { createRateLimiter } from "./rate-limiter.mjs";
 import {
   createStaticStore,
   resolveStaticRequestPath
 } from "./static-store.mjs";
 
-export const HOSTING_VERSION = "0.2.0";
+export const HOSTING_VERSION = "0.3.0";
 export const MAX_REQUEST_HEADERS = 50;
 
 function validateRequest(request) {
@@ -111,7 +112,8 @@ function serveAsset(request, response, asset, bridgeCallerOrigin) {
 
 export function createHostingServer({
   staticDirectory = null,
-  bridgeCallerOrigin = null
+  bridgeCallerOrigin = null,
+  rateLimit = {}
 } = {}) {
   if (
     bridgeCallerOrigin !== null &&
@@ -127,6 +129,7 @@ export function createHostingServer({
     ? null
     : createStaticStore(staticDirectory);
 
+  const limiter = createRateLimiter(rateLimit);
   const rejectedSockets = new WeakSet();
 
   function rejectRequest(request, response, status, error) {
@@ -156,6 +159,24 @@ export function createHostingServer({
         response,
         rejection.status,
         rejection.error
+      );
+    }
+
+    const decision = limiter.consume(
+      request.socket.remoteAddress
+    );
+
+    if (!decision.allowed) {
+      response.setHeader(
+        "Retry-After",
+        String(decision.retryAfter)
+      );
+
+      return rejectRequest(
+        request,
+        response,
+        429,
+        "RATE_LIMIT_EXCEEDED"
       );
     }
 
