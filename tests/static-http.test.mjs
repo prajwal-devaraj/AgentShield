@@ -224,3 +224,44 @@ test("unsafe bridge origins are rejected", () => {
     }));
   }
 });
+
+test("serves homepage with approved tracking query", async () => {
+  await withServer(async base => {
+    const response = await fetch(
+      base + "/?utm_source=chatgpt.com"
+    );
+
+    assert.equal(response.status, 200);
+    assert.equal(await response.text(), "<html>ServiceDesk</html>");
+    assert.equal(response.headers.get("cache-control"), "no-store");
+    assert.equal(response.headers.get("x-frame-options"), "DENY");
+  });
+});
+
+test("serves explicit index with approved tracking query", async () => {
+  await withServer(async base => {
+    const response = await fetch(
+      base + "/index.html?utm_source=demo"
+    );
+
+    assert.equal(response.status, 200);
+    assert.equal(await response.text(), "<html>ServiceDesk</html>");
+  });
+});
+
+test("tracking parameters cannot bypass protected routes", async () => {
+  await withServer(async base => {
+    for (const path of [
+      "/?override=1",
+      "/?utm_source=test&override=1",
+      "/app.js?utm_source=test",
+      "/healthz?utm_source=test",
+      "/bridge/action-bridge.html?utm_source=test"
+    ]) {
+      const response = await fetch(base + path);
+
+      assert.equal(response.status, 404);
+      await response.json();
+    }
+  });
+});

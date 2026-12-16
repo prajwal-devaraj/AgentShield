@@ -69,6 +69,37 @@ export function normalizeRequestPath(value) {
   return "/" + segments.join("/");
 }
 
+export function resolveStaticRequestPath(target) {
+  if (
+    typeof target !== "string" ||
+    target.length > 2048
+  ) {
+    return null;
+  }
+
+  const queryIndex = target.indexOf("?");
+
+  if (queryIndex === -1) {
+    return normalizeRequestPath(target);
+  }
+
+  const pathname = target.slice(0, queryIndex);
+  const query = target.slice(queryIndex + 1);
+
+  if (
+    pathname !== "/" &&
+    pathname !== "/index.html"
+  ) {
+    return null;
+  }
+
+  if (!/^utm_source=[a-zA-Z0-9._-]{1,64}$/.test(query)) {
+    return null;
+  }
+
+  return normalizeRequestPath(pathname);
+}
+
 export function createStaticStore(directory) {
   const root = realpathSync(directory);
 

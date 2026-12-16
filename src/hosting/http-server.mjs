@@ -1,5 +1,8 @@
 import { createServer } from "node:http";
-import { createStaticStore } from "./static-store.mjs";
+import {
+  createStaticStore,
+  resolveStaticRequestPath
+} from "./static-store.mjs";
 
 function respond(request, response, status, payload) {
   const body = Buffer.from(JSON.stringify(payload), "utf8");
@@ -96,7 +99,9 @@ export function createHostingServer({
     }
 
     if (store !== null) {
-      const asset = store.lookup(request.url);
+      const asset = store.lookup(
+        resolveStaticRequestPath(request.url)
+      );
 
       if (asset !== null) {
         return serveAsset(
