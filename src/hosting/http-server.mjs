@@ -1,4 +1,6 @@
 import { createServer } from "node:http";
+import { createServer as createHttpsServer } from "node:https";
+import { X509Certificate, createPrivateKey } from "node:crypto";
 import { createRateLimiter } from "./rate-limiter.mjs";
 import { createConnectionGuard } from "./connection-guard.mjs";
 import {
@@ -6,7 +8,7 @@ import {
   resolveStaticRequestPath
 } from "./static-store.mjs";
 
-export const HOSTING_VERSION = "0.4.0";
+export const HOSTING_VERSION = "0.5.0";
 export const MAX_REQUEST_HEADERS = 50;
 
 function validateRequest(request) {
@@ -117,7 +119,8 @@ export function createHostingServer({
   rateLimit = {},
   connectionLimits = {},
   idleTimeoutMs = 10000,
-  maxConnectionLifetimeMs = 60000
+  maxConnectionLifetimeMs = 60000,
+  tlsCredentials = null
 } = {}) {
   if (
     bridgeCallerOrigin !== null &&
@@ -142,6 +145,44 @@ export function createHostingServer({
     maxConnectionLifetimeMs > 3600000
   ) {
     throw new TypeError("Invalid connection timeout configuration");
+  }
+
+  let tlsOptions = {};
+
+  if (tlsCredentials !== null) {
+    if (
+      typeof tlsCredentials !== "object" ||
+      !Buffer.isBuffer(tlsCredentials.key) ||
+      !Buffer.isBuffer(tlsCredentials.cert) ||
+      bridgeCallerOrigin !== null
+    ) {
+      throw new TypeError("Invalid local TLS configuration");
+    }
+
+    const key = Buffer.from(tlsCredentials.key);
+    const cert = Buffer.from(tlsCredentials.cert);
+
+    const certificate = new X509Certificate(cert);
+    const privateKey = createPrivateKey(key);
+
+    if (
+      !certificate.checkPrivateKey(privateKey) ||
+      certificate.checkIP("127.0.0.1") !== "127.0.0.1" ||
+      certificate.ca ||
+      Date.parse(certificate.validFrom) > Date.now() ||
+      Date.parse(certificate.validTo) <= Date.now()
+    ) {
+      throw new Error("Invalid local TLS certificate");
+    }
+
+    tlsOptions = {
+      key,
+      cert,
+      minVersion: "TLSv1.2",
+      maxVersion: "TLSv1.3",
+      handshakeTimeout: 5000,
+      ALPNProtocols: ["http/1.1"]
+    };
   }
 
   const connectionGuard = createConnectionGuard(connectionLimits);
@@ -189,7 +230,12 @@ export function createHostingServer({
     return true;
   }
 
-  const server = createServer({
+  const createTransportServer = tlsCredentials === null
+    ? createServer
+    : createHttpsServer;
+
+  const server = createTransportServer({
+    ...tlsOptions,
     maxHeaderSize: 8192,
     requestTimeout: 10000,
     headersTimeout: 5000,
