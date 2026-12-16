@@ -4,6 +4,58 @@ import {
   resolveStaticRequestPath
 } from "./static-store.mjs";
 
+export const HOSTING_VERSION = "0.2.0";
+export const MAX_REQUEST_HEADERS = 50;
+
+function validateRequest(request) {
+  const raw = request.rawHeaders;
+
+  if (raw.length / 2 > MAX_REQUEST_HEADERS) {
+    return { status: 431, error: "TOO_MANY_HEADERS" };
+  }
+
+  const hosts = [];
+  const lengths = [];
+
+  let transferEncoding = false;
+  let expectation = false;
+
+  for (let i = 0; i < raw.length; i += 2) {
+    const name = raw[i].toLowerCase();
+    const value = raw[i + 1];
+
+    if (name === "host") hosts.push(value);
+    if (name === "content-length") lengths.push(value);
+    if (name === "transfer-encoding") transferEncoding = true;
+    if (name === "expect") expectation = true;
+  }
+
+  const expectedHost =
+    `127.0.0.1:${request.socket.localPort}`;
+
+  if (
+    request.socket.localAddress !== "127.0.0.1" ||
+    hosts.length !== 1 ||
+    hosts[0] !== expectedHost
+  ) {
+    return { status: 400, error: "INVALID_HOST" };
+  }
+
+  if (expectation) {
+    return { status: 417, error: "EXPECTATION_NOT_SUPPORTED" };
+  }
+
+  if (
+    transferEncoding ||
+    lengths.length > 1 ||
+    (lengths.length === 1 && lengths[0] !== "0")
+  ) {
+    return { status: 400, error: "REQUEST_BODY_NOT_ALLOWED" };
+  }
+
+  return null;
+}
+
 function respond(request, response, status, payload) {
   const body = Buffer.from(JSON.stringify(payload), "utf8");
 
@@ -75,6 +127,18 @@ export function createHostingServer({
     ? null
     : createStaticStore(staticDirectory);
 
+  const rejectedSockets = new WeakSet();
+
+  function rejectRequest(request, response, status, error) {
+    if (rejectedSockets.has(request.socket)) return;
+
+    rejectedSockets.add(request.socket);
+    response.shouldKeepAlive = false;
+    response.setHeader("Connection", "close");
+
+    return respond(request, response, status, { error });
+  }
+
   const server = createServer({
     maxHeaderSize: 8192,
     requestTimeout: 10000,
@@ -82,19 +146,35 @@ export function createHostingServer({
     keepAliveTimeout: 5000,
     connectionsCheckingInterval: 1000
   }, (request, response) => {
+    if (rejectedSockets.has(request.socket)) return;
+
+    const rejection = validateRequest(request);
+
+    if (rejection !== null) {
+      return rejectRequest(
+        request,
+        response,
+        rejection.status,
+        rejection.error
+      );
+    }
+
     if (!["GET", "HEAD"].includes(request.method)) {
       response.setHeader("Allow", "GET, HEAD");
 
-      return respond(request, response, 405, {
-        error: "METHOD_NOT_ALLOWED"
-      });
+      return rejectRequest(
+        request,
+        response,
+        405,
+        "METHOD_NOT_ALLOWED"
+      );
     }
 
     if (request.url === "/healthz") {
       return respond(request, response, 200, {
         service: "AgentShield Hosting Engine",
         status: "healthy",
-        version: "0.1.0"
+        version: HOSTING_VERSION
       });
     }
 
@@ -131,7 +211,28 @@ export function createHostingServer({
     });
   });
 
-  server.maxHeadersCount = 50;
+  server.on("checkContinue", (request, response) => {
+    rejectRequest(
+      request, response, 417, "EXPECTATION_NOT_SUPPORTED"
+    );
+  });
+
+  server.on("checkExpectation", (request, response) => {
+    rejectRequest(
+      request, response, 417, "EXPECTATION_NOT_SUPPORTED"
+    );
+  });
+
+  server.on("upgrade", (request, socket) => {
+    socket.destroy();
+  });
+
+  server.on("connect", (request, socket) => {
+    socket.destroy();
+  });
+
+  // Inspect all headers within the parser byte limit.
+  server.maxHeadersCount = 0;
   server.maxRequestsPerSocket = 100;
 
   return server;

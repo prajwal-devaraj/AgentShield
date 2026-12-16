@@ -122,7 +122,7 @@ test("unrecognized query routes are rejected", async () => {
 test("development listener remains on loopback", async () => {
   await withServer(async (base, server) => {
     assert.equal(server.address().address, "127.0.0.1");
-    assert.equal(server.maxHeadersCount, 50);
+    assert.equal(server.maxHeadersCount, 0);
     assert.equal(server.maxRequestsPerSocket, 100);
     assert.equal(server.requestTimeout, 10000);
   });

@@ -1,4 +1,7 @@
-import { createHostingServer } from "../src/hosting/http-server.mjs";
+import {
+  createHostingServer,
+  HOSTING_VERSION
+} from "../src/hosting/http-server.mjs";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -8,7 +11,7 @@ const targets = Object.freeze({
   agentshield: {
     port: 8093,
     brand: "AgentShield",
-    bridgeCallerOrigin: "http://127.0.0.1:8094"
+    bridgeCallerOrigin: null
   },
   servicedesk: {
     port: 8098,
@@ -59,7 +62,7 @@ server.on("error", error => {
 
 server.listen(port, host, () => {
   console.log("AGENTSHIELD NATIVE HOSTING ENGINE");
-  console.log("Version: 0.2.0");
+  console.log("Version:", HOSTING_VERSION);
   console.log("Application:", brand);
   console.log("Transport: HTTP loopback");
   console.log(`Server: http://${host}:${port}/`);
