@@ -4,6 +4,7 @@ import { deployment } from "./deployment-settings.mjs";
 const transportDescriptions = Object.freeze({
   development: "Local HTTP development transport.",
   "tls-lab": "Local HTTPS laboratory transport.",
+  "shared-tls-lab": "Native shared HTTPS laboratory transport.",
   production: "Configured production HTTPS transport."
 });
 

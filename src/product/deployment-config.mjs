@@ -8,6 +8,11 @@ const tlsLabOrigins = Object.freeze({
   serviceDeskOrigin: "https://servicedesk.test:8444"
 });
 
+const sharedTlsLabOrigins = Object.freeze({
+  agentShieldOrigin: "https://agentshield.test:8445",
+  serviceDeskOrigin: "https://servicedesk.test:8445"
+});
+
 function validatePublicOrigin(value) {
   if (typeof value !== "string") {
     throw new TypeError("Deployment origin required");
@@ -70,6 +75,16 @@ export function createDeploymentConfig({
     ) {
       throw new TypeError("Invalid TLS laboratory origins");
     }
+  } else if (mode === "shared-tls-lab") {
+    agentShieldOrigin ??= sharedTlsLabOrigins.agentShieldOrigin;
+    serviceDeskOrigin ??= sharedTlsLabOrigins.serviceDeskOrigin;
+
+    if (
+      agentShieldOrigin !== sharedTlsLabOrigins.agentShieldOrigin ||
+      serviceDeskOrigin !== sharedTlsLabOrigins.serviceDeskOrigin
+    ) {
+      throw new TypeError("Invalid shared TLS laboratory origins");
+    }
   } else if (mode === "production") {
     agentShieldOrigin = validatePublicOrigin(agentShieldOrigin);
     serviceDeskOrigin = validatePublicOrigin(serviceDeskOrigin);
@@ -95,4 +110,8 @@ export const developmentConfig = createDeploymentConfig();
 
 export const tlsLabConfig = createDeploymentConfig({
   mode: "tls-lab"
+});
+
+export const sharedTlsLabConfig = createDeploymentConfig({
+  mode: "shared-tls-lab"
 });
