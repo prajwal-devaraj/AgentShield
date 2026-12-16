@@ -1,8 +1,11 @@
 import { createServer } from "node:http";
+import { realpathSync } from "node:fs";
+import { relative, isAbsolute, sep } from "node:path";
 import { createServer as createHttpsServer } from "node:https";
 import { X509Certificate, createPrivateKey } from "node:crypto";
 import { createRateLimiter } from "./rate-limiter.mjs";
 import { tlsLabConfig } from "../product/deployment-config.mjs";
+import { createSniRouter } from "./sni-router.mjs";
 import { createConnectionGuard } from "./connection-guard.mjs";
 import {
   createStaticStore,
@@ -12,7 +15,11 @@ import {
 export const HOSTING_VERSION = "0.5.0";
 export const MAX_REQUEST_HEADERS = 50;
 
-function validateRequest(request, labOrigin) {
+function sharedAuthority(hostname, port) {
+  return port === 443 ? hostname : `${hostname}:${port}`;
+}
+
+function validateRequest(request, labOrigin, sharedRouter = null) {
   const raw = request.rawHeaders;
 
   if (raw.length / 2 > MAX_REQUEST_HEADERS) {
@@ -35,9 +42,27 @@ function validateRequest(request, labOrigin) {
     if (name === "expect") expectation = true;
   }
 
-  const expectedHost = labOrigin === null
-    ? `127.0.0.1:${request.socket.localPort}`
-    : labOrigin.host;
+  if (
+    sharedRouter !== null &&
+    (
+      request.socket.encrypted !== true ||
+      sharedRouter.resolveAuthority(
+        request.socket.servername,
+        request.socket.servername
+      ) === null
+    )
+  ) {
+    return { status: 400, error: "INVALID_TLS_AUTHORITY" };
+  }
+
+  const expectedHost = sharedRouter !== null
+    ? sharedAuthority(
+        request.socket.servername,
+        request.socket.localPort
+      )
+    : labOrigin === null
+      ? `127.0.0.1:${request.socket.localPort}`
+      : labOrigin.host;
 
   if (
     labOrigin !== null &&
@@ -134,9 +159,25 @@ export function createHostingServer({
   idleTimeoutMs = 10000,
   maxConnectionLifetimeMs = 60000,
   tlsCredentials = null,
-  tlsLabService = null
+  tlsLabService = null,
+  sharedTlsLab = null
 } = {}) {
   let labOrigin = null;
+  let sharedRouter = null;
+  let sharedSites = null;
+
+  if (sharedTlsLab !== null) {
+    if (
+      typeof sharedTlsLab !== "object" ||
+      Array.isArray(sharedTlsLab) ||
+      staticDirectory !== null ||
+      bridgeCallerOrigin !== null ||
+      tlsCredentials !== null ||
+      tlsLabService !== null
+    ) {
+      throw new TypeError("Invalid shared TLS laboratory configuration");
+    }
+  }
 
   if (tlsLabService !== null) {
     if (
@@ -229,6 +270,92 @@ export function createHostingServer({
     };
   }
 
+  if (sharedTlsLab !== null) {
+    const {
+      agentShieldDirectory,
+      serviceDeskDirectory,
+      agentShieldCredentials,
+      serviceDeskCredentials
+    } = sharedTlsLab;
+
+    if (
+      typeof agentShieldDirectory !== "string" ||
+      typeof serviceDeskDirectory !== "string" ||
+      !agentShieldDirectory ||
+      !serviceDeskDirectory ||
+      agentShieldDirectory === serviceDeskDirectory
+    ) {
+      throw new TypeError("Independent website directories required");
+    }
+
+    const agentPath = realpathSync.native(agentShieldDirectory);
+    const partnerPath = realpathSync.native(serviceDeskDirectory);
+
+    function containsDirectory(parent, child) {
+      const difference = relative(parent, child);
+
+      return difference === "" || (
+        !isAbsolute(difference) &&
+        difference !== ".." &&
+        !difference.startsWith(".." + sep)
+      );
+    }
+
+    if (
+      containsDirectory(agentPath, partnerPath) ||
+      containsDirectory(partnerPath, agentPath)
+    ) {
+      throw new Error("Overlapping website directories");
+    }
+
+    function snapshotCredentials(credentials) {
+      if (
+        !credentials ||
+        !Buffer.isBuffer(credentials.key) ||
+        !Buffer.isBuffer(credentials.cert)
+      ) {
+        throw new TypeError("Invalid shared TLS credentials");
+      }
+
+      return {
+        key: Buffer.from(credentials.key),
+        cert: Buffer.from(credentials.cert)
+      };
+    }
+
+    const agent = snapshotCredentials(agentShieldCredentials);
+    const partner = snapshotCredentials(serviceDeskCredentials);
+
+    sharedRouter = createSniRouter({
+      agentShieldHostname: "agentshield.test",
+      serviceDeskHostname: "servicedesk.test",
+      agentShieldCredentials: agent,
+      serviceDeskCredentials: partner
+    });
+
+    const agentStore = createStaticStore(agentShieldDirectory);
+    const partnerStore = createStaticStore(serviceDeskDirectory);
+
+    if (agentStore.lookup("/bridge/bridge-actions.js") !== null) {
+      throw new Error("Unsafe inbound bridge artifact");
+    }
+
+    sharedSites = Object.freeze({
+      agentshield: agentStore,
+      servicedesk: partnerStore
+    });
+
+    tlsOptions = {
+      key: agent.key,
+      cert: agent.cert,
+      SNICallback: sharedRouter.SNICallback,
+      minVersion: "TLSv1.2",
+      maxVersion: "TLSv1.3",
+      handshakeTimeout: 5000,
+      ALPNProtocols: ["http/1.1"]
+    };
+  }
+
   if (tlsLabService === "servicedesk") {
     bridgeCallerOrigin = tlsLabConfig.agentShieldOrigin;
   }
@@ -278,9 +405,10 @@ export function createHostingServer({
     return true;
   }
 
-  const createTransportServer = tlsCredentials === null
-    ? createServer
-    : createHttpsServer;
+  const createTransportServer =
+    tlsCredentials === null && sharedRouter === null
+      ? createServer
+      : createHttpsServer;
 
   const server = createTransportServer({
     ...tlsOptions,
@@ -292,7 +420,11 @@ export function createHostingServer({
   }, (request, response) => {
     if (!admitRequest(request, response)) return;
 
-    const rejection = validateRequest(request, labOrigin);
+    const rejection = validateRequest(
+      request,
+      labOrigin,
+      sharedRouter
+    );
 
     if (rejection !== null) {
       return rejectRequest(
@@ -322,8 +454,35 @@ export function createHostingServer({
       });
     }
 
-    if (store !== null) {
-      const asset = store.lookup(
+    let selectedStore = store;
+    let selectedCaller = bridgeCallerOrigin;
+
+    if (sharedRouter !== null) {
+      const identity = sharedRouter.resolveAuthority(
+        request.socket.servername,
+        request.socket.servername
+      );
+
+      if (identity === null) {
+        return rejectRequest(
+          request, response, 400, "INVALID_TLS_AUTHORITY"
+        );
+      }
+
+      selectedStore = sharedSites[identity];
+
+      selectedCaller = identity === "servicedesk"
+        ? new URL(
+            `https://${sharedAuthority(
+              "agentshield.test",
+              request.socket.localPort
+            )}`
+          ).origin
+        : null;
+    }
+
+    if (selectedStore !== null) {
+      const asset = selectedStore.lookup(
         resolveStaticRequestPath(request.url)
       );
 
@@ -332,7 +491,7 @@ export function createHostingServer({
           request,
           response,
           asset,
-          bridgeCallerOrigin
+          selectedCaller
         );
       }
 
@@ -354,6 +513,19 @@ export function createHostingServer({
       error: "NOT_FOUND"
     });
   });
+
+  if (sharedRouter !== null) {
+    server.on("secureConnection", socket => {
+      if (
+        sharedRouter.resolveAuthority(
+          socket.servername,
+          socket.servername
+        ) === null
+      ) {
+        socket.destroy();
+      }
+    });
+  }
 
   server.on("checkContinue", (request, response) => {
     if (!admitRequest(request, response)) return;
@@ -388,6 +560,14 @@ export function createHostingServer({
   });
 
   server.on("connection", socket => {
+    if (
+      sharedRouter !== null &&
+      socket.localAddress !== "127.0.0.1"
+    ) {
+      socket.destroy();
+      return;
+    }
+
     if (
       labOrigin !== null &&
       (
