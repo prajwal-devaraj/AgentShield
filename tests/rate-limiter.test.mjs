@@ -192,3 +192,72 @@ test("protects returned decisions and statistics from mutation", () => {
 
   assert.equal(Object.isFrozen(limiter), true);
 });
+
+test("enforces a shared budget across independent clients", () => {
+  const { limiter } = fixture({
+    globalCapacity: 3,
+    globalRefillPerSecond: 1
+  });
+
+  assert.equal(limiter.consume("127.0.0.1").allowed, true);
+  assert.equal(limiter.consume("127.0.0.2").allowed, true);
+  assert.equal(limiter.consume("127.0.0.2").allowed, true);
+  assert.equal(limiter.consume("127.0.0.1").allowed, false);
+});
+
+test("replenishes the global request budget", () => {
+  const { limiter, advance } = fixture({
+    globalCapacity: 2,
+    globalRefillPerSecond: 1
+  });
+
+  limiter.consume("127.0.0.1");
+  limiter.consume("127.0.0.2");
+
+  assert.equal(limiter.consume("127.0.0.1").allowed, false);
+
+  advance(1000);
+
+  assert.equal(limiter.consume("127.0.0.1").allowed, true);
+  assert.equal(limiter.consume("127.0.0.2").allowed, false);
+});
+
+test("per-IP rejection does not spend global tokens", () => {
+  const { limiter } = fixture({
+    capacity: 1,
+    globalCapacity: 2,
+    globalRefillPerSecond: 1
+  });
+
+  assert.equal(limiter.consume("127.0.0.1").allowed, true);
+  assert.equal(limiter.consume("127.0.0.1").allowed, false);
+  assert.equal(limiter.consume("127.0.0.2").allowed, true);
+});
+
+test("global rejection does not allocate new client records", () => {
+  const { limiter } = fixture({
+    globalCapacity: 1,
+    globalRefillPerSecond: 1
+  });
+
+  limiter.consume("127.0.0.1");
+
+  assert.equal(limiter.consume("127.0.0.2").allowed, false);
+  assert.equal(limiter.getStats().trackedClients, 1);
+});
+
+test("rejects unsafe global budget configuration", () => {
+  for (const options of [
+    { globalCapacity: 0 },
+    { globalCapacity: 100001 },
+    { globalCapacity: Infinity },
+    { globalRefillPerSecond: 0 },
+    { globalRefillPerSecond: -1 },
+    { globalRefillPerSecond: 100001 }
+  ]) {
+    assert.throws(
+      () => createRateLimiter(options),
+      /Invalid rate limiter configuration/
+    );
+  }
+});

@@ -1,12 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { once } from "node:events";
+import { request as httpRequest } from "node:http";
 
 import {
   createHostingServer
 } from "../src/hosting/http-server.mjs";
 
-async function withServer(operation) {
+async function withServer(operation, overrides = {}) {
   let now = 0;
 
   const server = createHostingServer({
@@ -15,7 +16,8 @@ async function withServer(operation) {
       refillPerSecond: 1,
       maxClients: 10,
       idleMs: 5000,
-      clock: () => now
+      clock: () => now,
+      ...overrides
     }
   });
 
@@ -42,7 +44,7 @@ async function withServer(operation) {
   }
 
   try {
-    await operation(send, ms => now += ms);
+    await operation(send, ms => now += ms, base);
   } finally {
     await new Promise(resolve => {
       server.close(resolve);
@@ -174,6 +176,109 @@ test("rate limited responses preserve security headers", async () => {
     assert.equal(
       response.headers.get("x-frame-options"),
       "DENY"
+    );
+  });
+});
+
+
+function sendRaw(base, headers = {}) {
+  return new Promise((resolve, reject) => {
+    const request = httpRequest(
+      new URL("/healthz", base),
+      {
+        method: "GET",
+        headers: {
+          Connection: "close",
+          ...headers
+        }
+      },
+      response => {
+        response.on("error", reject);
+        response.on("end", () => {
+          resolve(response.statusCode);
+        });
+        response.resume();
+      }
+    );
+
+    request.on("error", reject);
+
+    request.setTimeout(2000, () => {
+      request.destroy(new Error("Request timed out"));
+    });
+
+    request.end();
+  });
+}
+
+test("global HTTP budget limits admitted requests", async () => {
+  await withServer(async (send, advance) => {
+    assert.equal((await send()).status, 200);
+    assert.equal((await send()).status, 200);
+    assert.equal((await send()).status, 429);
+
+    advance(1000);
+
+    assert.equal((await send()).status, 200);
+  }, {
+    globalCapacity: 2,
+    globalRefillPerSecond: 1
+  });
+});
+
+test("rejected request bodies consume request budget", async () => {
+  await withServer(async send => {
+    for (let i = 0; i < 3; i++) {
+      const response = await send("/healthz", {
+        method: "POST",
+        body: "test"
+      });
+
+      assert.equal(response.status, 400);
+    }
+
+    assert.equal((await send()).status, 429);
+  });
+});
+
+test("invalid Host requests consume request budget", async () => {
+  await withServer(async (send, advance, base) => {
+    for (let i = 0; i < 3; i++) {
+      assert.equal(
+        await sendRaw(base, {
+          Host: "untrusted.example"
+        }),
+        400
+      );
+    }
+
+    assert.equal((await send()).status, 429);
+  });
+});
+
+test("expectation handlers share the request budget", async () => {
+  await withServer(async (send, advance, base) => {
+    assert.equal(
+      await sendRaw(base, {
+        Expect: "100-continue"
+      }),
+      417
+    );
+
+    assert.equal(
+      await sendRaw(base, {
+        Expect: "unsupported"
+      }),
+      417
+    );
+
+    assert.equal((await send()).status, 200);
+
+    assert.equal(
+      await sendRaw(base, {
+        Expect: "100-continue"
+      }),
+      429
     );
   });
 });

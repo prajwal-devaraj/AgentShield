@@ -1,11 +1,12 @@
 import { createServer } from "node:http";
 import { createRateLimiter } from "./rate-limiter.mjs";
+import { createConnectionGuard } from "./connection-guard.mjs";
 import {
   createStaticStore,
   resolveStaticRequestPath
 } from "./static-store.mjs";
 
-export const HOSTING_VERSION = "0.3.0";
+export const HOSTING_VERSION = "0.4.0";
 export const MAX_REQUEST_HEADERS = 50;
 
 function validateRequest(request) {
@@ -113,7 +114,10 @@ function serveAsset(request, response, asset, bridgeCallerOrigin) {
 export function createHostingServer({
   staticDirectory = null,
   bridgeCallerOrigin = null,
-  rateLimit = {}
+  rateLimit = {},
+  connectionLimits = {},
+  idleTimeoutMs = 10000,
+  maxConnectionLifetimeMs = 60000
 } = {}) {
   if (
     bridgeCallerOrigin !== null &&
@@ -129,6 +133,18 @@ export function createHostingServer({
     ? null
     : createStaticStore(staticDirectory);
 
+  if (
+    !Number.isSafeInteger(idleTimeoutMs) ||
+    idleTimeoutMs < 100 ||
+    idleTimeoutMs > 120000 ||
+    !Number.isSafeInteger(maxConnectionLifetimeMs) ||
+    maxConnectionLifetimeMs < 100 ||
+    maxConnectionLifetimeMs > 3600000
+  ) {
+    throw new TypeError("Invalid connection timeout configuration");
+  }
+
+  const connectionGuard = createConnectionGuard(connectionLimits);
   const limiter = createRateLimiter(rateLimit);
   const rejectedSockets = new WeakSet();
 
@@ -142,24 +158,12 @@ export function createHostingServer({
     return respond(request, response, status, { error });
   }
 
-  const server = createServer({
-    maxHeaderSize: 8192,
-    requestTimeout: 10000,
-    headersTimeout: 5000,
-    keepAliveTimeout: 5000,
-    connectionsCheckingInterval: 1000
-  }, (request, response) => {
-    if (rejectedSockets.has(request.socket)) return;
-
-    const rejection = validateRequest(request);
-
-    if (rejection !== null) {
-      return rejectRequest(
-        request,
-        response,
-        rejection.status,
-        rejection.error
-      );
+  function admitRequest(request, response) {
+    if (
+      rejectedSockets.has(request.socket) ||
+      request.socket.destroyed
+    ) {
+      return false;
     }
 
     const decision = limiter.consume(
@@ -172,11 +176,36 @@ export function createHostingServer({
         String(decision.retryAfter)
       );
 
-      return rejectRequest(
+      rejectRequest(
         request,
         response,
         429,
         "RATE_LIMIT_EXCEEDED"
+      );
+
+      return false;
+    }
+
+    return true;
+  }
+
+  const server = createServer({
+    maxHeaderSize: 8192,
+    requestTimeout: 10000,
+    headersTimeout: 5000,
+    keepAliveTimeout: 5000,
+    connectionsCheckingInterval: 1000
+  }, (request, response) => {
+    if (!admitRequest(request, response)) return;
+
+    const rejection = validateRequest(request);
+
+    if (rejection !== null) {
+      return rejectRequest(
+        request,
+        response,
+        rejection.status,
+        rejection.error
       );
     }
 
@@ -233,12 +262,16 @@ export function createHostingServer({
   });
 
   server.on("checkContinue", (request, response) => {
+    if (!admitRequest(request, response)) return;
+
     rejectRequest(
       request, response, 417, "EXPECTATION_NOT_SUPPORTED"
     );
   });
 
   server.on("checkExpectation", (request, response) => {
+    if (!admitRequest(request, response)) return;
+
     rejectRequest(
       request, response, 417, "EXPECTATION_NOT_SUPPORTED"
     );
@@ -255,6 +288,32 @@ export function createHostingServer({
   // Inspect all headers within the parser byte limit.
   server.maxHeadersCount = 0;
   server.maxRequestsPerSocket = 100;
+
+  server.setTimeout(idleTimeoutMs, socket => {
+    socket.destroy();
+  });
+
+  server.on("connection", socket => {
+    const release = connectionGuard.acquire(
+      socket.remoteAddress
+    );
+
+    if (!release) {
+      socket.destroy();
+      return;
+    }
+
+    const lifetime = setTimeout(() => {
+      socket.destroy();
+    }, maxConnectionLifetimeMs);
+
+    lifetime.unref();
+
+    socket.once("close", () => {
+      clearTimeout(lifetime);
+      release();
+    });
+  });
 
   return server;
 }
