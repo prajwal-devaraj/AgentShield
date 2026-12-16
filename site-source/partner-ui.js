@@ -1,10 +1,15 @@
 import { getPartnerSession } from "./partner-client.js";
 import { deployment } from "./deployment-settings.mjs";
 
+const transportDescriptions = Object.freeze({
+  development: "Local HTTP development transport.",
+  "tls-lab": "Local HTTPS laboratory transport.",
+  production: "Configured production HTTPS transport."
+});
+
 const transportDescription =
-  deployment.mode === "production"
-    ? "Configured HTTPS transport."
-    : "Local development transport.";
+  transportDescriptions[deployment.mode] ??
+  "Transport configuration unavailable.";
 
 const panel = document.createElement("section");
 

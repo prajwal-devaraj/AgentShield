@@ -2,6 +2,7 @@ import { createServer } from "node:http";
 import { createServer as createHttpsServer } from "node:https";
 import { X509Certificate, createPrivateKey } from "node:crypto";
 import { createRateLimiter } from "./rate-limiter.mjs";
+import { tlsLabConfig } from "../product/deployment-config.mjs";
 import { createConnectionGuard } from "./connection-guard.mjs";
 import {
   createStaticStore,
@@ -11,7 +12,7 @@ import {
 export const HOSTING_VERSION = "0.5.0";
 export const MAX_REQUEST_HEADERS = 50;
 
-function validateRequest(request) {
+function validateRequest(request, labOrigin) {
   const raw = request.rawHeaders;
 
   if (raw.length / 2 > MAX_REQUEST_HEADERS) {
@@ -34,8 +35,20 @@ function validateRequest(request) {
     if (name === "expect") expectation = true;
   }
 
-  const expectedHost =
-    `127.0.0.1:${request.socket.localPort}`;
+  const expectedHost = labOrigin === null
+    ? `127.0.0.1:${request.socket.localPort}`
+    : labOrigin.host;
+
+  if (
+    labOrigin !== null &&
+    (
+      request.socket.encrypted !== true ||
+      request.socket.servername !== labOrigin.hostname ||
+      request.socket.localPort !== Number(labOrigin.port)
+    )
+  ) {
+    return { status: 400, error: "INVALID_TLS_AUTHORITY" };
+  }
 
   if (
     request.socket.localAddress !== "127.0.0.1" ||
@@ -120,8 +133,27 @@ export function createHostingServer({
   connectionLimits = {},
   idleTimeoutMs = 10000,
   maxConnectionLifetimeMs = 60000,
-  tlsCredentials = null
+  tlsCredentials = null,
+  tlsLabService = null
 } = {}) {
+  let labOrigin = null;
+
+  if (tlsLabService !== null) {
+    if (
+      !["agentshield", "servicedesk"].includes(tlsLabService) ||
+      tlsCredentials === null ||
+      bridgeCallerOrigin !== null
+    ) {
+      throw new TypeError("Invalid TLS laboratory service");
+    }
+
+    labOrigin = new URL(
+      tlsLabService === "agentshield"
+        ? tlsLabConfig.agentShieldOrigin
+        : tlsLabConfig.serviceDeskOrigin
+    );
+  }
+
   if (
     bridgeCallerOrigin !== null &&
     ![
@@ -165,9 +197,21 @@ export function createHostingServer({
     const certificate = new X509Certificate(cert);
     const privateKey = createPrivateKey(key);
 
+    const identityMatches = labOrigin === null
+      ? certificate.checkIP("127.0.0.1") === "127.0.0.1"
+      : certificate.checkHost(labOrigin.hostname, {
+          subject: "never",
+          wildcards: false
+        }) === labOrigin.hostname &&
+        certificate.checkHost(
+          tlsLabService === "agentshield"
+            ? "servicedesk.test"
+            : "agentshield.test"
+        ) === undefined;
+
     if (
       !certificate.checkPrivateKey(privateKey) ||
-      certificate.checkIP("127.0.0.1") !== "127.0.0.1" ||
+      !identityMatches ||
       certificate.ca ||
       Date.parse(certificate.validFrom) > Date.now() ||
       Date.parse(certificate.validTo) <= Date.now()
@@ -183,6 +227,10 @@ export function createHostingServer({
       handshakeTimeout: 5000,
       ALPNProtocols: ["http/1.1"]
     };
+  }
+
+  if (tlsLabService === "servicedesk") {
+    bridgeCallerOrigin = tlsLabConfig.agentShieldOrigin;
   }
 
   const connectionGuard = createConnectionGuard(connectionLimits);
@@ -244,7 +292,7 @@ export function createHostingServer({
   }, (request, response) => {
     if (!admitRequest(request, response)) return;
 
-    const rejection = validateRequest(request);
+    const rejection = validateRequest(request, labOrigin);
 
     if (rejection !== null) {
       return rejectRequest(
@@ -340,6 +388,17 @@ export function createHostingServer({
   });
 
   server.on("connection", socket => {
+    if (
+      labOrigin !== null &&
+      (
+        socket.localAddress !== "127.0.0.1" ||
+        socket.localPort !== Number(labOrigin.port)
+      )
+    ) {
+      socket.destroy();
+      return;
+    }
+
     const release = connectionGuard.acquire(
       socket.remoteAddress
     );

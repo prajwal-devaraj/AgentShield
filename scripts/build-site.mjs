@@ -116,7 +116,7 @@ writeFileSync(
 
 if (
   target === "agentshield" &&
-  deployment.mode === "production"
+  deployment.mode !== "development"
 ) {
   rmSync(join(output, "bridge", "bridge-actions.js"));
 }
