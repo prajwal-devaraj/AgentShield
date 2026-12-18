@@ -1,0 +1,21 @@
+/*
+  ! Access-Control-Allow-Origin
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  X-Frame-Options: DENY
+  Content-Security-Policy: frame-ancestors 'none'
+  Cache-Control: no-store
+
+https://servicedesk-prajwal.pages.dev/*
+  Access-Control-Allow-Origin: https://agentshield-prajwal.pages.dev
+  Vary: Origin
+
+https://servicedesk-prajwal.pages.dev/bridge/action-bridge.html
+  ! X-Frame-Options
+  ! Content-Security-Policy
+  Content-Security-Policy: frame-ancestors https://agentshield-prajwal.pages.dev
+
+https://servicedesk-prajwal.pages.dev/bridge/action-bridge
+  ! X-Frame-Options
+  ! Content-Security-Policy
+  Content-Security-Policy: frame-ancestors https://agentshield-prajwal.pages.dev
